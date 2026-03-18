@@ -769,6 +769,397 @@ When user requests contain keywords:
 
 ---
 
+## Platform Comparison Table
+
+This comprehensive comparison helps you choose the right platform and understand capability differences.
+
+### Feature Comparison Matrix
+
+| Feature | Claude Code | Gemini CLI | Codex | Cursor | OpenCode |
+|---------|-------------|------------|-------|--------|----------|
+| **Skills System** | Full native | Extension | AGENTS.md | .cursorrules | Plugin |
+| **Skill Activation** | Automatic | Manual | Manual | Semi-auto | Configurable |
+| **Hook System** | Full JSON | Partial YAML | None | None | Full YAML |
+| **Subagent Support** | Full | Limited | None | None | Limited |
+| **Context Files** | Auto-load | Manual | Manual | Semi-auto | Manual |
+| **Tool Access** | Full | Subset | Subset | Subset | Configurable |
+| **MCP Integration** | Yes | Yes | No | No | Varies |
+| **CLI Support** | Yes | Yes | Yes | No | Varies |
+
+### Skill System Comparison
+
+| Aspect | Claude Code | Gemini CLI | Codex | Cursor |
+|--------|-------------|------------|-------|--------|
+| **File Location** | `.claude/skills/` | `.gemini/skills/` | `.codex/instructions/` | `.cursor/skills/` |
+| **Frontmatter** | YAML | YAML | None | Markdown |
+| **Trigger Detection** | Skill tool | `activate_skill` | Keyword matching | Pattern matching |
+| **Dependencies** | Supported | Supported | Manual | Manual |
+| **Versioning** | Native | Extension version | Manual | Manual |
+
+### Hook System Comparison
+
+| Hook Type | Claude Code | Gemini CLI | Codex | Cursor |
+|-----------|-------------|-------------|-------|--------|
+| **Session Start** | Native | YAML config | None | None |
+| **Pre-tool-use** | Native | Partial | None | None |
+| **Post-tool-use** | Native | Partial | None | None |
+| **Session End** | Native | Partial | None | None |
+| **Custom Events** | Supported | Limited | None | None |
+
+### Example: Hook Configuration Differences
+
+**Claude Code hooks.json:**
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PLUGIN_ROOT}/hooks/session-start",
+            "async": false
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**Gemini CLI settings.yaml:**
+```yaml
+hooks:
+  session_start:
+    - script: hooks/session-start.sh
+      timeout: 5000
+      enabled: true
+```
+
+**Cursor (no native hooks - uses external tools):**
+```yaml
+# Must use .github/workflows for automation
+# Or pre-commit hooks
+name: Framework Hooks
+on: [push]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/validate-state.sh
+```
+
+---
+
+## Platform Migration Guide
+
+When moving a framework between platforms, follow these migration strategies.
+
+### Migration Path Overview
+
+```
+Source Platform → Target Platform
+     ↓                ↓
+[Analyze Features] → [Map Capabilities]
+     ↓                ↓
+[Identify Gaps] → [Create Workarounds]
+     ↓                ↓
+[Test Migration] → [Document Differences]
+```
+
+### Claude Code to Gemini CLI
+
+**Skill Migration:**
+1. Move skills from `.claude/skills/` to `.gemini/skills/`
+2. Create `extension.json` manifest file
+3. Update trigger patterns for manual activation
+4. Create `GEMINI.md` with skill overview
+
+```json
+// extension.json
+{
+  "name": "workflow-framework",
+  "version": "1.0.0",
+  "skills": [
+    {
+      "name": "brainstorm",
+      "trigger": "when user asks to brainstorm",
+      "file": "skills/brainstorm.md"
+    }
+  ]
+}
+```
+
+**Hook Migration:**
+- Convert `hooks.json` to YAML format
+- Reduce hook complexity (Gemini has limited hook support)
+- Consider external automation for missing hooks
+
+**Agent Migration:**
+- Gemini CLI lacks full subagent support
+- Convert agents to sequential skill execution
+- Use single-context workflows instead of parallel agents
+
+### Gemini CLI to Claude Code
+
+**Migration Steps:**
+1. Create `.claude/skills/` directory
+2. Convert extension.json skills to individual skill files
+3. Add YAML frontmatter to each skill file
+4. Create `hooks.json` from settings.yaml
+5. Update skill triggers to automatic patterns
+
+**Tool Differences:**
+| Gemini Tool | Claude Code Equivalent |
+|-------------|------------------------|
+| `read_file` | `Read` |
+| `write_file` | `Write` |
+| `edit_file` | `Edit` |
+| `list_files` | `Glob` |
+| `search_files` | `Grep` |
+| `run_command` | `Bash` |
+
+### Codex to Claude Code
+
+**Migration Steps:**
+1. Extract sections from `AGENTS.md` into separate skill files
+2. Create `.claude/skills/` directory structure
+3. Add frontmatter to each extracted skill
+4. Implement hooks that were previously manual scripts
+5. Update instructions to use Skill tool invocation
+
+**AGENTS.md Extraction Example:**
+
+Before (Codex AGENTS.md):
+```markdown
+# Workflow Agents
+
+## Brainstorm Agent
+When asked to brainstorm:
+1. Generate multiple solutions
+2. Document trade-offs
+3. Ask clarifying questions
+```
+
+After (Claude Code skill):
+```markdown
+---
+name: brainstorm
+description: Generate ideas and explore solutions
+triggers:
+  - "brainstorm"
+  - "explore ideas"
+---
+
+# Brainstorm
+
+## Instructions
+1. Generate multiple solutions
+2. Document trade-offs
+3. Ask clarifying questions
+```
+
+### Cursor to Claude Code
+
+**Migration Steps:**
+1. Convert `.cursorrules` patterns to skill files
+2. Move `.cursor/skills/` content to `.claude/skills/`
+3. Create proper hooks.json for automation
+4. Implement subagent patterns where Cursor used single-agent approaches
+5. Update file references and paths
+
+---
+
+## Platform-Specific Implementation Details
+
+### Claude Code Specifics
+
+**Skill Invocation:**
+```markdown
+The Skill tool automatically loads skill content when triggered:
+
+1. User message matches trigger pattern
+2. Framework calls Skill tool with skill name
+3. Skill instructions become part of context
+4. AI follows skill workflow
+```
+
+**Available Tools:**
+| Tool | Purpose |
+|------|---------|
+| `Read` | Read file contents |
+| `Write` | Create new files |
+| `Edit` | Modify existing files |
+| `Glob` | Find files by pattern |
+| `Grep` | Search file contents |
+| `Bash` | Execute shell commands |
+| `Agent` | Dispatch subagents |
+| `WebFetch` | Fetch web content |
+| `WebSearch` | Search the web |
+| `NotebookEdit` | Edit Jupyter notebooks |
+| `Task` | Create/update tasks |
+
+**Context Restoration Pattern:**
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat PROJECT.md STATE.md ROADMAP.md"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### Gemini CLI Specifics
+
+**Extension Manifest Structure:**
+```json
+{
+  "name": "workflow-framework",
+  "version": "1.0.0",
+  "description": "AI workflow framework",
+  "skills": [
+    {
+      "name": "skill-name",
+      "trigger": "activation condition",
+      "file": "skills/skill-name.md"
+    }
+  ],
+  "agents": [
+    {
+      "name": "agent-name",
+      "trigger": "dispatch condition",
+      "file": "agents/agent-name.md"
+    }
+  ],
+  "hooks": "config/settings.yaml",
+  "context_files": ["PROJECT.md", "STATE.md"]
+}
+```
+
+**Manual Skill Activation:**
+```markdown
+Skills in Gemini CLI require explicit activation:
+
+User: "Use the brainstorm skill to explore options"
+AI: Invokes activate_skill("brainstorm")
+
+The skill content is then loaded into context.
+```
+
+### Cursor Specifics
+
+**.cursorrules Pattern:**
+```markdown
+# .cursorrules
+
+## Context Files
+Always read at session start:
+- PROJECT.md - Vision and scope
+- STATE.md - Current progress
+- PLAN.md - Active tasks
+
+## Skill Activation
+When user says "brainstorm":
+1. Read .cursor/skills/brainstorm.md
+2. Follow workflow instructions
+3. Generate multiple options
+
+## Agent Behaviors
+When reviewing code:
+- Check for test coverage
+- Verify against PROJECT.md constraints
+- Flag security concerns
+```
+
+**Limitations Workarounds:**
+1. No native hooks - use pre-commit hooks or CI/CD
+2. No subagents - use sequential execution
+3. Manual context loading - include in .cursorrules
+
+### OpenCode Specifics
+
+**Extension Configuration:**
+```yaml
+# .opencode/extension.yaml
+name: workflow-framework
+version: 1.0.0
+entrypoint: skills/
+
+skills:
+  - name: brainstorm
+    file: skills/brainstorm.md
+    trigger: "brainstorm|explore ideas|generate options"
+
+agents:
+  - name: code-reviewer
+    file: agents/code-reviewer.md
+    triggers:
+      - "review code"
+      - "code review"
+
+hooks:
+  session_start: hooks/session-start.sh
+  pre_action: hooks/pre-action.sh
+  post_action: hooks/post-action.sh
+```
+
+**Configuration Management:**
+```yaml
+# .opencode/config.yaml
+framework:
+  enabled: true
+
+  context:
+    project_file: PROJECT.md
+    state_file: STATE.md
+    plan_file: PLAN.md
+
+  validation:
+    require_context: true
+    check_state_freshness: true
+    max_state_age_hours: 24
+```
+
+---
+
+## Cross-Platform Compatibility Checklist
+
+When developing frameworks for multiple platforms, verify:
+
+### Core Features
+- [ ] Skills defined in platform-agnostic format
+- [ ] Triggers work across all target platforms
+- [ ] Context files load correctly on each platform
+- [ ] Instructions are platform-neutral
+
+### Hooks and Automation
+- [ ] Critical hooks have fallback implementations
+- [ ] Pre-commit hooks cover essential validation
+- [ ] CI/CD can replace missing platform hooks
+
+### Agent Patterns
+- [ ] Workflows work with single-agent fallback
+- [ ] Sequential execution produces same results
+- [ ] Parallel execution is optional, not required
+
+### Testing
+- [ ] Framework tested on all target platforms
+- [ ] Edge cases covered for each platform
+- [ ] Documentation includes platform-specific notes
+
+---
+
 ## Summary
 
 | Platform | Best For | Key Feature | Main Limitation |
