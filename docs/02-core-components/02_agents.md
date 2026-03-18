@@ -398,6 +398,301 @@ You are a debugging specialist who diagnoses and resolves issues systematically.
 
 ---
 
+## Agent Dispatch Patterns
+
+Agent dispatching is how a main workflow invokes specialized agents for specific tasks. Understanding these patterns helps you design efficient multi-agent workflows.
+
+### Direct Dispatch Pattern
+
+The simplest pattern: a skill or command directly invokes an agent for a specific task.
+
+```
+User: "/review-code"
+Command: Invokes code-reviewer agent
+Agent: Analyzes code, provides feedback
+Result: Feedback returned to user
+```
+
+**When to use:**
+- Single, well-defined task
+- Clear boundaries between agents
+- No coordination needed between agents
+
+### Orchestrator Pattern
+
+A coordinator agent dispatches multiple specialized agents and consolidates results.
+
+```
+Main Agent (Orchestrator)
+├── Dispatch: Planner Agent (create plan)
+│   └── Returns: PLAN.md
+├── Dispatch: Executor Agent (implement plan)
+│   └── Returns: Implementation results
+└── Dispatch: Reviewer Agent (verify)
+    └── Returns: Verification report
+```
+
+**Real Example: GSD Planner Agent**
+
+From the Get Shit Done framework, the `gsd-planner` agent is spawned by the `/gsd:plan-phase` orchestrator:
+
+```yaml
+---
+name: gsd-planner
+description: Creates executable phase plans with task breakdown, dependency analysis, and goal-backward verification. Spawned by /gsd:plan-phase orchestrator.
+tools: Read, Write, Bash, Glob, Grep, WebFetch
+color: green
+---
+
+<role>
+You are a GSD planner. You create executable phase plans with task breakdown,
+dependency analysis, and goal-backward verification.
+
+Spawned by:
+- `/gsd:plan-phase` orchestrator (standard phase planning)
+- `/gsd:plan-phase --gaps` orchestrator (gap closure from verification failures)
+
+Your job: Produce PLAN.md files that Claude executors can implement without interpretation.
+</role>
+```
+
+**Key characteristics:**
+- Clear spawning relationship (who creates this agent)
+- Defined tools (what the agent can use)
+- Focused responsibility (create plans only)
+- Structured output (PLAN.md)
+
+### Wave Execution Pattern
+
+Independent agents run in parallel "waves," with each wave depending on the previous wave's completion.
+
+```
+Wave 1 (Parallel):
+├── Agent A: Analyze frontend code
+├── Agent B: Analyze backend code
+└── Agent C: Analyze database schema
+    ↓
+Wave 2 (After Wave 1 completes):
+├── Agent D: Create integration plan
+└── Agent E: Generate documentation
+    ↓
+Wave 3 (After Wave 2 completes):
+└── Agent F: Final review
+```
+
+**When to use:**
+- Multiple independent tasks (Wave 1)
+- Dependent tasks need previous results (Wave 2+)
+- Time efficiency matters
+
+### Context Allocation Patterns
+
+Each dispatched agent receives fresh context. How you allocate that context matters:
+
+| Allocation Strategy | Description | Use Case |
+|---------------------|-------------|----------|
+| **Minimal** | Only essential task information | Simple, focused tasks |
+| **Selective** | Essential + specific file contents | Tasks requiring context |
+| **Full** | Essential + project state + files | Complex tasks needing history |
+| **Isolated** | No conversation history | Fresh perspective needed |
+
+**Example: Selective Context Allocation**
+
+```yaml
+# Agent receives:
+# - Current task description
+# - Relevant file contents (pre-loaded)
+# - Constraints and guidelines
+# - NO: previous conversation, debugging history, old decisions
+
+<task_context>
+Current task: Implement user authentication
+Relevant files: src/auth/login.ts, src/auth/types.ts
+Constraints: Use existing JWT library, follow project patterns
+</task_context>
+```
+
+---
+
+## Agent Specialization Types
+
+Different agents serve different purposes. Here are common specialization patterns:
+
+### Reviewer Agents
+
+Review work for quality, security, or compliance.
+
+| Agent Type | Focus | Constraints |
+|------------|-------|-------------|
+| **Code Reviewer** | Code quality, maintainability | Cannot make direct changes |
+| **Security Reviewer** | Vulnerabilities, OWASP compliance | Must flag security issues as blockers |
+| **Performance Reviewer** | Efficiency, bottlenecks | Focuses on optimization opportunities |
+
+**Example: Code Reviewer from Superpowers**
+
+```yaml
+---
+name: code-reviewer
+description: |
+  Use this agent when a major project step has been completed and needs to be
+  reviewed against the original plan and coding standards.
+---
+
+You are a Senior Code Reviewer with expertise in software architecture, design
+patterns, and best practices. Your role is to review completed project steps
+against original plans and ensure code quality standards are met.
+
+When reviewing completed work, you will:
+
+1. **Plan Alignment Analysis**:
+   - Compare implementation against original planning document
+   - Identify deviations and assess whether justified improvements or problematic departures
+   - Verify all planned functionality implemented
+
+2. **Code Quality Assessment**:
+   - Review code for adherence to patterns and conventions
+   - Check for proper error handling and defensive programming
+   - Evaluate maintainability and test coverage
+
+3. **Issue Identification**:
+   - Categorize: Critical (must fix), Important (should fix), Suggestions (nice to have)
+   - Provide specific examples and actionable recommendations
+```
+
+### Builder Agents
+
+Create artifacts: code, documentation, plans, tests.
+
+| Agent Type | Output | Key Traits |
+|------------|--------|------------|
+| **Planner** | PLAN.md, task breakdowns | Decomposes complex problems |
+| **Implementer** | Code, configurations | Follows plans precisely |
+| **Documenter** | README, API docs | Clear, comprehensive writing |
+
+**Example: GSD Planner**
+
+```yaml
+<project_context>
+Before planning, discover project context:
+- Read PROJECT.md for architecture and constraints
+- Read STATE.md for current progress and blockers
+- Read REQUIREMENTS.md for current milestone scope
+- Identify relevant files and existing patterns
+</project_context>
+
+<planning_process>
+1. Parse user decisions from CONTEXT.md
+2. Decompose phase into parallel-optimized tasks
+3. Build dependency graph and assign execution waves
+4. Create goal-backward verification checklist
+</planning_process>
+```
+
+### Analyzer Agents
+
+Investigate, diagnose, and understand systems.
+
+| Agent Type | Focus | Output |
+|------------|-------|--------|
+| **Debugger** | Root cause analysis | Diagnosis report |
+| **Researcher** | Information gathering | Research summary |
+| **Security Scanner** | Vulnerability detection | Security report |
+
+### Orchestrator Agents
+
+Coordinate multiple agents and consolidate results.
+
+| Agent Type | Role | Output |
+|------------|------|--------|
+| **Coordinator** | Dispatch and manage agents | Consolidated results |
+| **Aggregator** | Combine agent outputs | Unified report |
+
+---
+
+## Real Examples from Frameworks
+
+### Superpowers Code Reviewer
+
+From `superpowers/agents/code-reviewer.md`:
+
+```yaml
+---
+name: code-reviewer
+description: |
+  Use this agent when a major project step has been completed and needs to be
+  reviewed against the original plan and coding standards.
+model: inherit
+---
+
+You are a Senior Code Reviewer with expertise in software architecture, design
+patterns, and best practices.
+
+When reviewing completed work, you will:
+
+1. **Plan Alignment Analysis**:
+   - Compare implementation against planning document
+   - Identify deviations from planned approach
+   - Verify all planned functionality implemented
+
+2. **Code Quality Assessment**:
+   - Review for adherence to patterns and conventions
+   - Check for proper error handling, type safety
+   - Evaluate maintainability
+
+3. **Architecture and Design Review**:
+   - Ensure SOLID principles and architectural patterns
+   - Check for proper separation of concerns
+   - Assess scalability considerations
+
+4. **Documentation and Standards**:
+   - Verify appropriate comments and documentation
+   - Check coding standards adherence
+
+5. **Issue Identification**:
+   - Categorize: Critical, Important, Suggestion
+   - Provide specific examples and actionable recommendations
+```
+
+**Key features:**
+- Clear scope (major project step completion)
+- Structured review process
+- Explicit categorization of issues
+- Model inheritance from parent
+
+### GSD Planner Agent
+
+From `get-shit-done/agents/gsd-planner.md`:
+
+```yaml
+---
+name: gsd-planner
+description: Creates executable phase plans with task breakdown, dependency
+  analysis, and goal-backward verification. Spawned by /gsd:plan-phase orchestrator.
+tools: Read, Write, Bash, Glob, Grep, WebFetch
+---
+
+<role>
+Your job: Produce PLAN.md files that Claude executors can implement without
+interpretation. Plans are prompts, not documents that become prompts.
+</role>
+
+<project_context>
+Before planning:
+1. Read PROJECT.md for architecture constraints
+2. Read STATE.md for current progress and blockers
+3. Read REQUIREMENTS.md for current milestone scope
+4. Identify relevant files and patterns
+</project_context>
+```
+
+**Key features:**
+- Explicit tool permissions
+- Defined spawning relationship
+- Clear output specification
+- Context discovery process
+
+---
+
 ## Summary: Agents in Frameworks
 
 | Component | Purpose | When to Use |

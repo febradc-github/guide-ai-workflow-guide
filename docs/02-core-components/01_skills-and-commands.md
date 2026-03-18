@@ -729,6 +729,225 @@ Changes:
 
 ---
 
+## CSO: Claude Search Optimization
+
+Claude Search Optimization (CSO) is the practice of writing skill descriptions so the AI can find and apply skills correctly. This is critical because description matching is how the AI discovers which skills to use.
+
+### The Critical Rule
+
+**Description = When to Use, NOT What It Does**
+
+The description field must describe *triggering conditions*, not *workflow steps*. When descriptions summarize workflow, the AI may follow the abbreviated version instead of reading the full skill content.
+
+```yaml
+# BAD: Summarizes workflow - AI may follow this instead of reading full skill
+description: Use when executing plans - dispatches subagent per task with code review
+
+# GOOD: Just triggering conditions, no workflow summary
+description: Use when you have a written implementation plan to execute in a separate session
+```
+
+### Why This Matters
+
+Testing revealed that when a description summarizes the skill's workflow, Claude may follow the description instead of reading the full skill content. A description saying "code review between tasks" caused the AI to do ONE review, even though the skill's flowchart clearly showed TWO reviews.
+
+When the description was changed to just "Use when executing implementation plans with independent tasks" (no workflow summary), the AI correctly read the flowchart and followed the two-stage review process.
+
+### Description Patterns That Work
+
+| Pattern | Example | When to Use |
+|---------|---------|-------------|
+| **Trigger-based** | `Use when tests have race conditions, timing dependencies, or pass/fail inconsistently` | Problem symptoms are the trigger |
+| **Context-aware** | `Use when implementing any feature or bugfix, before writing implementation code` | Captures the moment |
+| **Technology-specific** | `Use when using React Router and handling authentication redirects` | Skill is tech-specific |
+| **State-aware** | `Use when a major project step has been completed and needs review` | Triggered by completion state |
+
+### What to Include and Avoid
+
+| Include | Avoid |
+|---------|-------|
+| Triggering conditions ("when...") | Workflow steps ("first do this, then...") |
+| Specific symptoms ("tests flaky", "race condition") | Vague triggers ("for async testing") |
+| Technology names when skill is tech-specific | Technology names for general skills |
+| Problem descriptions, not solutions | Process flow descriptions |
+
+### Example from Production
+
+From Superpowers' `executing-plans` skill:
+
+```yaml
+---
+name: executing-plans
+description: Use when you have a written implementation plan to execute in a separate session with review checkpoints
+---
+```
+
+This description:
+- Uses "Use when..." pattern
+- Specifies triggering condition (having a written plan)
+- Implies context (separate session with checkpoints)
+- Does NOT summarize the workflow steps
+
+---
+
+## Skill Testing Methodology
+
+Skills should be tested using a RED-GREEN-REFACTOR approach adapted for documentation, similar to TDD for code.
+
+### The Iron Law
+
+**NO SKILL WITHOUT A FAILING TEST FIRST**
+
+This applies to NEW skills AND EDITS to existing skills. Write skill before testing? Delete it. Start over. Edit skill without testing? Same violation.
+
+### RED-GREEN-REFACTOR for Skills
+
+| Phase | What to Do | Why |
+|-------|-----------|-----|
+| **RED** | Run pressure scenario WITHOUT the skill - document baseline behavior | See what agents naturally do |
+| **GREEN** | Write skill addressing specific failures - test WITH skill | Verify agents now comply |
+| **REFACTOR** | Find new rationalizations - add counters - re-test | Close loopholes |
+
+### Testing All Skill Types
+
+**Discipline-Enforcing Skills (rules/requirements):**
+- Test with academic questions: Do they understand the rules?
+- Test with pressure scenarios: Do they comply under stress?
+- Test with combined pressures: time + sunk cost + exhaustion
+
+**Technique Skills (how-to guides):**
+- Test with application scenarios: Can they apply the technique?
+- Test with variations: Do they handle edge cases?
+- Test for gaps: Are instructions complete?
+
+**Pattern Skills (mental models):**
+- Test with recognition scenarios: Do they recognize when pattern applies?
+- Test with application: Can they use the mental model?
+- Test with counter-examples: Do they know when NOT to apply?
+
+### Common Rationalizations
+
+| Excuse | Reality |
+|--------|---------|
+| "Skill is obviously clear" | Clear to you ≠ clear to other agents |
+| "It's just a reference" | References can have gaps |
+| "Testing is overkill" | Untested skills have issues |
+| "I'll test if problems emerge" | Problems = agents can't use skill |
+
+### Skill Creation Checklist
+
+**RED Phase:**
+- [ ] Create pressure scenarios (3+ combined pressures for discipline skills)
+- [ ] Run scenarios WITHOUT skill - document baseline behavior verbatim
+- [ ] Identify patterns in rationalizations/failures
+
+**GREEN Phase:**
+- [ ] Name uses only letters, numbers, hyphens
+- [ ] YAML frontmatter with only name and description
+- [ ] Description starts with "Use when..." and includes specific triggers
+- [ ] Address specific baseline failures identified in RED
+- [ ] Run scenarios WITH skill - verify agents now comply
+
+**REFACTOR Phase:**
+- [ ] Identify NEW rationalizations from testing
+- [ ] Add explicit counters
+- [ ] Build rationalization table
+- [ ] Re-test until bulletproof
+
+---
+
+## More Real-World Examples from Superpowers
+
+### Executing Plans Skill
+
+The `executing-plans` skill demonstrates a focused, well-structured skill:
+
+```yaml
+---
+name: executing-plans
+description: Use when you have a written implementation plan to execute in a separate session with review checkpoints
+---
+```
+
+Key features:
+- **Concise description** (one line, triggering conditions only)
+- **Clear steps** (load plan, execute tasks, complete development)
+- **Stop conditions** (hit blocker, plan has gaps, instruction unclear)
+- **Integration references** (links to other required skills)
+
+### Test-Driven Development Skill
+
+The `test-driven-development` skill demonstrates discipline-enforcing patterns:
+
+```markdown
+---
+name: test-driven-development
+description: Use when implementing any feature or bugfix, before writing implementation code
+---
+
+## Overview
+
+Write tests before implementation. RED-GREEN-REFACTOR cycle.
+
+## The Iron Law
+
+NO IMPLEMENTATION WITHOUT FAILING TEST FIRST
+
+Write code before test? Delete it. Start over.
+
+**No exceptions:**
+- Not for "simple additions"
+- Not for "just adding a section"
+- Don't keep untested code as "reference"
+- Delete means delete
+```
+
+Key features:
+- **Strong enforcement language** ("Iron Law", "Delete it")
+- **Explicit loophole closures** (lists specific exceptions to reject)
+- **RED-GREEN-REFACTOR mapping** (shows how TDD concepts apply)
+
+### Verification Before Completion Skill
+
+The `verification-before-completion` skill demonstrates evidence-based verification:
+
+```markdown
+---
+name: verification-before-completion
+description: Use when marking work complete, before reporting success
+---
+
+## Overview
+
+Do not claim success without evidence.
+
+## The Principle
+
+"I fixed the bug" requires evidence: test output, manual verification.
+
+## Verification Steps
+
+1. **Run Tests** - All tests must pass
+2. **Run Lint** - No linting errors
+3. **Run Type Check** - No type errors
+4. **Check Artifacts** - Required files exist
+5. **Review Changes** - Changes are intentional
+
+## HARD-GATE
+
+Do NOT mark complete until:
+- [ ] All tests pass (evidence: test output)
+- [ ] No lint errors (evidence: lint output)
+- [ ] User confirms completion
+```
+
+Key features:
+- **Evidence-based verification** (each item requires proof)
+- **Checklist format** (verifiable items)
+- **HARD-GATE pattern** (cannot proceed without passing)
+
+---
+
 ## Summary: Skills and Commands
 
 | Component | Purpose | When to Use |
