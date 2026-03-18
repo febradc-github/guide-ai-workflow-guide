@@ -568,6 +568,460 @@ User: "/feature user-authentication"
 
 ---
 
+## How Components Work Together
+
+The five framework components interact in a coordinated workflow. Understanding these interactions helps you design effective frameworks.
+
+### Component Interaction Flow
+
+```
+USER ACTION                    FRAMEWORK RESPONSE                 COMPONENT INTERACTION
+    │                                │                                    │
+    ▼                                ▼                                    ▼
+/feature auth         ───────>   Command matched        ───────>   Commands
+    │                                │                                    │
+    │                                ▼                                    │
+    │                     Load skill definition          <───────────────┤
+    │                                │                                    │
+    │                                ▼                                    │
+    │                     Read context files              <───────────────┤ Context Files
+    │                                │                                    │
+    │                                ▼                                    │
+    │                     Execute skill phases                           │
+    │                                │                                    │
+    │                                ├──────── Dispatch agent ──────────>│ Agents
+    │                                │                                    │ (fresh context)
+    │                                │<─────── Agent results ─────────────┤
+    │                                │                                    │
+    │                                ▼                                    │
+    │                     Run verification                              │
+    │                                │                                    │
+    │                                ├──────── Hook: post-tool-use ──────>│ Hooks
+    │                                │                                    │
+    │                                ▼                                    │
+    │                     Update state files             ────────────────>│ Context Files
+    │                                │                                    │
+    ▼                                ▼                                    ▼
+Complete              <────────  Report results                        Done
+```
+
+### Key Interaction Patterns
+
+| Pattern | Description | Example |
+|---------|-------------|---------|
+| **Command → Skill** | Commands invoke skills by trigger pattern | `/feature` invokes `brainstorming` skill |
+| **Skill → Agent** | Skills dispatch agents for specialized work | Planning skill dispatches `code-reviewer` agent |
+| **Skill → Context** | Skills read and write context files | Execution skill reads `PLAN.md`, writes to `STATE.md` |
+| **Hook → Tool** | Hooks intercept tool calls for validation | Git safety hook blocks `.git` modifications |
+| **Agent → Context** | Agents receive focused context from dispatcher | Planner agent receives only requirements, not history |
+
+### Context Flow Between Components
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                         CONTEXT FLOW                                 │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                      │
+│  PROJECT.md ────┐                                                   │
+│                 ├───> Session Context ───> Skills ───> Execution   │
+│  STATE.md ──────┤              │                  │                │
+│                 │              ▼                  ▼                │
+│  PLAN.md ───────┘         Agent Context     State Updates        │
+│                              │                  │                 │
+│                              ▼                  ▼                 │
+│                         Fresh Context      STATE.md Updated       │
+│                                                                      │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+**Context Isolation Principle:** When skills dispatch agents, agents receive fresh context windows. This prevents conversation history pollution and improves focus.
+
+---
+
+## File Formats Overview
+
+Framework components use specific file formats for different purposes:
+
+### Markdown Files (.md)
+
+**Used for:** Skills, agents, context files, documentation
+
+```markdown
+---
+name: skill-name
+description: Use when [triggering condition]
+triggers:
+  - /command
+---
+
+# Skill Title
+
+## Instructions
+[Steps to follow]
+
+## Checklist
+- [ ] Item 1
+- [ ] Item 2
+```
+
+**Key elements:**
+- YAML frontmatter for metadata (between `---` markers)
+- Headers (`#`, `##`) for structure
+- Lists and code blocks for content
+- Process flows using ASCII diagrams
+
+### YAML Frontmatter
+
+**Used for:** Metadata in skill and agent files
+
+```yaml
+---
+name: brainstorming
+description: Explore requirements through structured questions
+triggers:
+  - /brainstorm
+  - /feature
+dependencies:
+  - planning
+---
+```
+
+**Common fields:**
+| Field | Purpose | Required |
+|-------|---------|----------|
+| `name` | Unique identifier | Yes |
+| `description` | When to use (CSO pattern) | Yes |
+| `triggers` | Command patterns that invoke this | Varies by platform |
+| `dependencies` | Other skills/agents required | No |
+
+### JSON Configuration
+
+**Used for:** Hook configurations, settings files
+
+```json
+{
+  "hooks": {
+    "session-start": [
+      {
+        "command": "./hooks/session-start",
+        "timeout": 5000
+      }
+    ],
+    "pre-tool-use": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "command": "./hooks/validate-bash",
+            "timeout": 3000
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**Key elements:**
+- Nested objects for hierarchical configuration
+- Arrays for multiple values
+- String values for commands and paths
+
+### Shell Scripts (.sh)
+
+**Used for:** Hook implementations
+
+```bash
+#!/bin/bash
+# Hook: session-start
+# Purpose: Restore context on session start
+
+STATE_FILE="STATE.md"
+
+if [ -f "$STATE_FILE" ]; then
+    echo "Context loaded from $STATE_FILE"
+fi
+
+exit 0
+```
+
+**Key elements:**
+- Shebang line (`#!/bin/bash`)
+- Comments explaining purpose
+- Exit codes (0 = success, 2 = block operation)
+- Environment variables for hook input
+
+### JavaScript Files (.js)
+
+**Used for:** Advanced hooks, Node.js-based tools
+
+```javascript
+#!/usr/bin/env node
+// Hook: context-monitor
+// Purpose: Monitor context usage and warn when low
+
+const fs = require('fs');
+
+// Read JSON from stdin
+let input = '';
+process.stdin.on('data', chunk => input += chunk);
+process.stdin.on('end', () => {
+  const data = JSON.parse(input);
+  // Process hook logic
+  const output = { /* result */ };
+  process.stdout.write(JSON.stringify(output));
+});
+```
+
+**Key elements:**
+- Shebang for executable scripts
+- stdin/stdout for communication
+- JSON parsing for hook input
+- Exit codes for blocking
+
+### File Format Summary
+
+| Component | Primary Format | Purpose |
+|-----------|---------------|---------|
+| Skills | Markdown + YAML | Workflow definitions with metadata |
+| Agents | Markdown + YAML | Persona definitions with capabilities |
+| Commands | Markdown + YAML | User-facing entry points |
+| Hooks | JSON config + Shell/JS | Lifecycle event handlers |
+| Context Files | Markdown | State persistence across sessions |
+
+---
+
+## File Formats in Frameworks
+
+Frameworks use specific file formats for different components. Understanding these formats helps you create and modify framework files.
+
+### Markdown Files (.md)
+
+Most framework files use Markdown for human-readable documentation and instructions.
+
+| File Type | Purpose | Key Sections |
+|-----------|---------|--------------|
+| **Skill files** (SKILL.md) | Define workflow steps and verification | Frontmatter, instructions, checklist |
+| **Agent files** (*.md) | Define agent role and capabilities | Role, capabilities, constraints |
+| **Context files** (*.md) | Store project state and decisions | Structured sections, decisions, blockers |
+| **Command files** (*.md) | Define user-facing command interface | Usage, arguments, execution flow |
+
+**Example: Skill Frontmatter**
+```yaml
+---
+name: test-driven-development
+description: Use when implementing features or fixing bugs before writing code
+triggers:
+  - /tdd
+  - /implement
+---
+```
+
+### YAML Frontmatter
+
+Skills and agents use YAML frontmatter to define metadata that the AI uses for discovery and routing.
+
+| Field | Purpose | Required |
+|-------|---------|----------|
+| `name` | Unique identifier for skill/agent | Yes |
+| `description` | When to use (for discovery) | Yes |
+| `triggers` | Command patterns that invoke this skill | No |
+| `dependencies` | Other skills/agents required | No |
+
+**Critical for discovery:** The `description` field must describe *when to use* the skill, not *what it does*. See [Core Concepts](04_core-concepts.md#7-skill-activation-and-discovery) for CSO patterns.
+
+### JSON Configuration Files
+
+Hooks and settings use JSON for structured configuration.
+
+```json
+{
+  "hooks": {
+    "session-start": [
+      {
+        "command": "./hooks/session-start",
+        "timeout": 5000
+      }
+    ],
+    "pre-tool-use": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "command": "./hooks/validate-bash", "timeout": 3000 }]
+      }
+    ]
+  }
+}
+```
+
+### Shell Scripts (.sh, .bash)
+
+Hooks are often implemented as shell scripts for fast execution.
+
+```bash
+#!/bin/bash
+# Hook: session-start
+# Purpose: Restore context at session start
+
+if [ -f "STATE.md" ]; then
+    echo "Current milestone: $(grep 'Milestone:' STATE.md | head -1)"
+fi
+exit 0
+```
+
+### JavaScript Files (.js)
+
+Advanced hooks use Node.js for complex logic, file I/O, and API interactions.
+
+```javascript
+#!/usr/bin/env node
+// Hook: post-tool-use
+// Purpose: Format files after modification
+
+const fs = require('fs');
+const filePath = process.env.FILE_PATH;
+
+// Read, process, output JSON
+let input = '';
+process.stdin.on('data', chunk => input += chunk);
+process.stdin.on('end', () => {
+    const data = JSON.parse(input);
+    // Process and respond
+    process.stdout.write(JSON.stringify(result));
+});
+```
+
+### Platform-Specific File Locations
+
+| Platform | Skills Location | Agents Location | Hooks Location |
+|----------|-----------------|-----------------|----------------|
+| **Claude Code** | `~/.claude/skills/*/SKILL.md` | `agents/*.md` | `settings.json` |
+| **Gemini CLI** | `extension/skills/*.md` | `extension/agents/*.md` | `extension.json` |
+| **Cursor** | `.cursorrules` file | Not supported | Not supported |
+| **Codex** | `.agents/instructions/*.md` | `.agents/AGENTS.md` | Not supported |
+
+---
+
+## How Components Work Together
+
+Understanding component interaction is essential for building effective frameworks. Here's a practical view of how the pieces connect.
+
+### Data Flow Between Components
+
+```
++------------------+
+|   User Request   |
+|  "/feature auth" |
++------------------+
+         |
+         v
++------------------+     +------------------+
+|    COMMAND       |---->|   Context Files  |
+|  (Entry Point)   |     |  PROJECT.md      |
++------------------+     |  STATE.md        |
+         |               +------------------+
+         v                        |
++------------------+               | Read for context
+|     SKILL        |<-------------+
+|  (Workflow)      |
++------------------+
+         |
+         | Dispatch
+         v
++------------------+     +------------------+
+|    AGENT         |---->|   HOOKS          |
+|  (Specialist)    |     |  (Lifecycle)     |
++------------------+     +------------------+
+         |                        |
+         v                        v
++------------------+     +------------------+
+|  Make Changes    |     | Validate/Format |
++------------------+     +------------------+
+         |                        |
+         +-----------+------------+
+                     |
+                     v
+         +------------------+
+         | STATE UPDATE     |
+         | Write STATE.md    |
+         | Update PLAN.md    |
+         +------------------+
+```
+
+### Component Responsibilities
+
+| Component | Responsibilities | Interacts With |
+|-----------|-----------------|----------------|
+| **Commands** | Parse user input, invoke skills | Skills, Context Files |
+| **Skills** | Execute workflow, dispatch agents | Agents, Context Files, Hooks |
+| **Agents** | Perform specialized work | Context Files, Tools |
+| **Hooks** | Validate, transform, respond | All components (lifecycle events) |
+| **Context Files** | Store state, provide history | All components (read/write) |
+
+### When to Use Each Component
+
+| Need | Use | Why |
+|------|-----|-----|
+| User-triggered workflow | Command | Provides entry point |
+| Multi-step process | Skill | Defines workflow phases |
+| Specialized expertise | Agent | Brings focused perspective |
+| Validation/checking | Hook | Intercepts automatically |
+| State persistence | Context File | Survives session restart |
+
+---
+
+## Real-World Example: Feature Development Workflow
+
+This example shows all components working together in a realistic scenario.
+
+### The Request
+
+```
+User: "/plan user-authentication"
+```
+
+### Component Activation Sequence
+
+```
+1. COMMAND (/plan)
+   └── Reads user input
+   └── Loads context from PROJECT.md, STATE.md
+   └── Invokes planning skill
+
+2. SKILL (planning)
+   └── Follows workflow steps
+   └── Dispatches brainstorm agent
+   └── Creates PLAN.md
+
+3. AGENT (brainstorm)
+   └── Receives fresh context
+   └── Explores requirements
+   └── Returns structured questions
+
+4. HOOK (pre-tool-use)
+   └── Validates write to PLAN.md
+   └── Checks for conflicts
+   └── Allows operation
+
+5. CONTEXT FILES
+   └── STATE.md updated with "Planning complete"
+   └── PLAN.md created with tasks
+   └── ROADMAP.md updated with feature
+
+6. HOOK (post-tool-use)
+   └── Formats PLAN.md
+   └── Logs state change
+```
+
+### Key Interaction Points
+
+1. **Command-to-Skill**: Command parses args and invokes skill
+2. **Skill-to-Agent**: Skill dispatches agent for specialized work
+3. **Agent-to-Context**: Agent reads/writes context files
+4. **Hook-to-Operation**: Hooks validate at lifecycle points
+5. **Context-to-All**: All components read/write state
+
+---
+
 ## Key Terminology
 
 | Term | Definition |
