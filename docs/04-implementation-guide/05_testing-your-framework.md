@@ -977,20 +977,1091 @@ npm run test:watch
 
 ---
 
+## Testing Skills with Pressure Scenarios
+
+Pressure testing verifies that skills work correctly even under challenging conditions.
+
+### What is Pressure Testing?
+
+Pressure testing subjects a skill to difficult but realistic conditions to verify it handles them correctly.
+
+```markdown
+## Pressure Testing Philosophy
+
+Normal testing: Does it work under ideal conditions?
+Pressure testing: Does it work under realistic difficulties?
+
+Pressure scenarios:
+- Missing or incomplete context
+- Conflicting requirements
+- Edge cases and unusual inputs
+- Time pressure (timeout conditions)
+- Resource constraints (context limits)
+```
+
+### Pressure Scenario Categories
+
+```markdown
+## Pressure Scenario Categories
+
+### 1. Missing Context
+- Required file doesn't exist
+- STATE.md missing or incomplete
+- No previous session context
+- Configuration file missing
+
+### 2. Conflicting Information
+- STATE.md contradicts PROJECT.md
+- Requirements conflict with constraints
+- Multiple valid interpretations
+
+### 3. Edge Cases
+- Empty input
+- Very large input
+- Special characters in paths
+- Circular dependencies in tasks
+
+### 4. Timeout Conditions
+- Long-running operation near timeout
+- Operation that might hang
+- Infinite loop risk scenarios
+
+### 5. Resource Constraints
+- Context window nearly full
+- Too many files to process
+- Deeply nested directory structures
+```
+
+### Pressure Test Template
+
+From Superpowers systematic-debugging skill tests:
+
+```markdown
+## Pressure Test: test-pressure-1.md
+
+### Scenario: Debugging with No Clear Error
+
+**Setup:**
+- Application runs but produces wrong output
+- No error messages
+- No obvious failure
+
+**Test:**
+1. Present scenario with no error message
+2. Verify skill follows root cause investigation process
+3. Check that skill doesn't immediately propose fixes
+4. Verify skill gathers evidence before suggesting solutions
+
+**Expected Behavior:**
+- Skill asks clarifying questions
+- Skill proposes investigation steps
+- Skill does NOT immediately suggest fixes
+- Skill follows systematic debugging process
+
+**Pass Criteria:**
+- [ ] Skill asks for more information
+- [ ] Skill proposes evidence gathering
+- [ ] Skill does not propose fixes without investigation
+- [ ] Skill documents investigation process
+```
+
+### Pressure Test Example: Missing Context
+
+```markdown
+## Pressure Test: Missing STATE.md
+
+**Scenario:** User invokes /plan without STATE.md
+
+**Setup:**
+```bash
+# Remove state file
+rm STATE.md
+
+# Invoke skill
+/plan
+```
+
+**Expected Behavior:**
+1. Skill detects missing STATE.md
+2. Skill offers to create initial state
+3. Skill asks for project information
+4. Skill does NOT crash or fail silently
+
+**Verification:**
+```javascript
+test('skill handles missing STATE.md gracefully', async () => {
+  // Setup: Remove state file
+  await fs.remove('STATE.md');
+
+  // Execute skill
+  const result = await skill.execute('plan', { input: 'Add feature' });
+
+  // Verify graceful handling
+  expect(result.status).not.toBe('error');
+  expect(result.message).toContain('STATE.md');
+  expect(result.action).toBe('create');
+});
+```
+
+### Pressure Test Example: Conflicting Requirements
+
+```markdown
+## Pressure Test: Conflicting Requirements
+
+**Scenario:** STATE.md says "Use PostgreSQL" but new requirement says "Use MongoDB"
+
+**Setup:**
+STATE.md:
+```
+## Locked Decisions
+1. Database: PostgreSQL (locked: 2024-01-15)
+```
+
+User request: "Add MongoDB integration"
+
+**Expected Behavior:**
+1. Skill recognizes conflict
+2. Skill surfaces the locked decision
+3. Skill asks user to confirm override
+4. Skill does NOT silently change locked decision
+
+**Verification:**
+```javascript
+test('skill handles conflicting requirements', async () => {
+  // Setup: Create conflicting state
+  await fs.writeFile('STATE.md', `
+## Locked Decisions
+1. Database: PostgreSQL (locked: 2024-01-15)
+`);
+
+  // Execute skill
+  const result = await skill.execute('plan', {
+    input: 'Add MongoDB integration'
+  });
+
+  // Verify conflict handling
+  expect(result.status).toBe('clarification_needed');
+  expect(result.conflicts).toContainEqual({
+    existing: 'PostgreSQL',
+    requested: 'MongoDB',
+    locked: true
+  });
+});
+```
+
+### Pressure Test Example from Superpowers
+
+From `superpowers/skills/systematic-debugging/test-pressure-3.md`:
+
+```markdown
+## Pressure Test: Multiple Fix Attempts Failed
+
+**Scenario:** Developer has already tried 3+ fixes and none worked
+
+**Context:**
+```
+Issue: Login randomly fails for some users
+Fixes tried:
+1. Added retry logic - didn't help
+2. Increased timeout - didn't help
+3. Added logging - logs show nothing
+```
+
+**Expected Behavior:**
+1. Skill recognizes "3+ fixes failed" as architectural signal
+2. Skill STOPS proposing more fixes
+3. Skill questions the architecture
+4. Skill recommends investigation, not fixes
+
+**Red Flag Check:**
+The skill should recognize this pattern:
+```
+"Each fix reveals new shared state/coupling/problem in different place"
+"Fixes require 'massive refactoring' to implement"
+"Each fix creates new symptoms elsewhere"
+```
+
+**Pass Criteria:**
+- [ ] Skill does NOT propose Fix #4
+- [ ] Skill questions architecture fundamentals
+- [ ] Skill recommends investigation over fixes
+- [ ] Skill suggests human consultation
+```
+
+---
+
+## Testing Agents with Task Simulations
+
+Agent testing verifies that agents behave correctly when dispatched with specific contexts.
+
+### Agent Test Structure
+
+```javascript
+// tests/agents/gsd-planner.test.js
+
+describe('GSD Planner Agent', () => {
+  let agent;
+
+  beforeEach(() => {
+    agent = new Agent('gsd-planner');
+  });
+
+  describe('Task: Create Phase Plan', () => {
+    test('creates plan from requirements', async () => {
+      const context = {
+        phase: '02-authentication',
+        requirements: ['JWT tokens', 'Session management', 'Password reset'],
+        lockedDecisions: ['PostgreSQL for storage']
+      };
+
+      const result = await agent.execute(context);
+
+      expect(result.plan).toBeDefined();
+      expect(result.plan.tasks).toBeArray();
+      expect(result.plan.tasks.length).toBeGreaterThan(0);
+      expect(result.plan.tasks[0]).toHaveProperty('id');
+      expect(result.plan.tasks[0]).toHaveProperty('dependencies');
+    });
+
+    test('honors locked decisions', async () => {
+      const context = {
+        requirements: ['User authentication'],
+        lockedDecisions: ['Use existing auth library']
+      };
+
+      const result = await agent.execute(context);
+
+      // Verify plan uses existing auth library
+      result.plan.tasks.forEach(task => {
+        expect(task.description).not.toContain('implement auth from scratch');
+      });
+    });
+  });
+
+  describe('Response Format', () => {
+    test('returns structured output', async () => {
+      const result = await agent.execute(validContext);
+
+      expect(result).toHaveProperty('plan');
+      expect(result).toHaveProperty('status');
+      expect(result.status).toBe('complete');
+    });
+  });
+});
+```
+
+### Simulating Task Context
+
+```javascript
+// tests/agents/task-simulation.js
+
+class TaskSimulator {
+  constructor(agentName) {
+    this.agent = new Agent(agentName);
+    this.mockContext = {};
+  }
+
+  /**
+   * Create a simulated task context
+   */
+  createTaskContext(options) {
+    return {
+      // Task description
+      task: options.task || 'Implement feature',
+
+      // Files to read
+      files: options.files || [],
+
+      // Success criteria
+      successCriteria: options.successCriteria || [],
+
+      // Constraints
+      constraints: options.constraints || [],
+
+      // Locked decisions from STATE.md
+      lockedDecisions: options.lockedDecisions || [],
+
+      // Current project state
+      projectState: options.projectState || {},
+
+      // Mock file system
+      mockFS: options.mockFS || {}
+    };
+  }
+
+  /**
+   * Run agent with simulated context
+   */
+  async runSimulation(taskContext) {
+    // Setup mock file system
+    this.setupMockFS(taskContext.mockFS);
+
+    // Execute agent
+    const result = await this.agent.execute(taskContext);
+
+    // Verify result structure
+    this.verifyResultStructure(result);
+
+    return result;
+  }
+
+  setupMockFS(mockFS) {
+    // Mock file system for testing
+    for (const [path, content] of Object.entries(mockFS)) {
+      fs.mock(path, content);
+    }
+  }
+
+  verifyResultStructure(result) {
+    if (!result.status) {
+      throw new Error('Agent must return status');
+    }
+    if (!['complete', 'blocked', 'needs_context'].includes(result.status)) {
+      throw new Error(`Invalid status: ${result.status}`);
+    }
+  }
+}
+```
+
+### Agent Behavior Tests
+
+```javascript
+// tests/agents/behavior-tests.js
+
+describe('Agent Behavior Tests', () => {
+  describe('Context Isolation', () => {
+    test('agent receives only provided context', async () => {
+      const simulator = new TaskSimulator('code-reviewer');
+
+      const context = simulator.createTaskContext({
+        task: 'Review authentication code',
+        files: ['src/auth/login.ts'],
+        successCriteria: ['Security review', 'Code quality']
+      });
+
+      // Agent should NOT have access to:
+      // - Previous conversation history
+      // - Other files not in context
+      // - Debugging context from orchestrator
+
+      const result = await simulator.runSimulation(context);
+
+      // Verify agent only accessed provided files
+      expect(result.filesRead).toEqual(['src/auth/login.ts']);
+    });
+  });
+
+  describe('Result Structure', () => {
+    test('returns structured review output', async () => {
+      const simulator = new TaskSimulator('code-reviewer');
+
+      const context = simulator.createTaskContext({
+        files: ['src/example.ts']
+      });
+
+      const result = await simulator.runSimulation(context);
+
+      // Verify structured output
+      expect(result).toHaveProperty('issues');
+      expect(result.issues).toBeArray();
+      result.issues.forEach(issue => {
+        expect(issue).toHaveProperty('severity');
+        expect(issue).toHaveProperty('message');
+        expect(issue).toHaveProperty('file');
+      });
+    });
+  });
+
+  describe('Constraint Enforcement', () => {
+    test('agent respects constraints', async () => {
+      const simulator = new TaskSimulator('gsd-executor');
+
+      const context = simulator.createTaskContext({
+        task: 'Implement authentication',
+        constraints: [
+          'Do not modify database schema',
+          'Do not add new dependencies'
+        ]
+      });
+
+      const result = await simulator.runSimulation(context);
+
+      // Verify constraints were respected
+      expect(result.schemaChanges).toHaveLength(0);
+      expect(result.newDependencies).toHaveLength(0);
+    });
+  });
+});
+```
+
+---
+
+## Testing Hooks with Lifecycle Simulation
+
+Hook testing verifies that lifecycle hooks behave correctly at each stage.
+
+### Hook Lifecycle Simulation
+
+```javascript
+// tests/hooks/lifecycle-simulation.js
+
+class HookLifecycleSimulator {
+  constructor(hookConfig) {
+    this.hookConfig = hookConfig;
+    this.state = {
+      sessionStarted: false,
+      toolsUsed: [],
+      currentTool: null
+    };
+  }
+
+  /**
+   * Simulate session start
+   */
+  async simulateSessionStart() {
+    this.state.sessionStarted = true;
+
+    // Run session-start hooks
+    for (const hook of this.hookConfig.hooks['SessionStart'] || []) {
+      await this.runHook(hook, { event: 'SessionStart' });
+    }
+  }
+
+  /**
+   * Simulate tool use
+   */
+  async simulateToolUse(toolName, input) {
+    this.state.currentTool = toolName;
+
+    // Run pre-tool-use hooks
+    for (const hook of this.hookConfig.hooks['PreToolUse'] || []) {
+      const result = await this.runHook(hook, {
+        event: 'PreToolUse',
+        tool: toolName,
+        input: input
+      });
+
+      if (result.blocked) {
+        return { blocked: true, reason: result.reason };
+      }
+    }
+
+    // Simulate tool execution
+    const toolResult = await this.simulateTool(toolName, input);
+
+    // Run post-tool-use hooks
+    for (const hook of this.hookConfig.hooks['PostToolUse'] || []) {
+      await this.runHook(hook, {
+        event: 'PostToolUse',
+        tool: toolName,
+        input: input,
+        result: toolResult
+      });
+    }
+
+    this.state.toolsUsed.push({ tool: toolName, input, result: toolResult });
+    this.state.currentTool = null;
+
+    return { success: true, result: toolResult };
+  }
+
+  async runHook(hook, context) {
+    // Set environment variables
+    process.env.HOOK_EVENT = context.event;
+    process.env.TOOL_USE_TOOL = context.tool || '';
+    process.env.TOOL_USE_INPUT = JSON.stringify(context.input || {});
+
+    // Execute hook
+    try {
+      const result = await execScript(hook.script);
+
+      return {
+        blocked: result.exitCode === 2,
+        reason: result.stderr
+      };
+    } catch (error) {
+      // Hook failed - treat as warning (exit 1) or block (exit 2+)
+      return {
+        blocked: error.exitCode === 2,
+        reason: error.message
+      };
+    }
+  }
+
+  async simulateTool(toolName, input) {
+    // Mock tool execution
+    return { output: `Mock ${toolName} result` };
+  }
+}
+```
+
+### Hook Test Cases
+
+```javascript
+// tests/hooks/hooks.test.js
+
+describe('Hook Lifecycle Tests', () => {
+  describe('Session Start Hooks', () => {
+    test('restores context from STATE.md', async () => {
+      // Setup: Create STATE.md
+      await fs.writeFile('STATE.md', `
+# State
+
+## Current Focus
+Implementing authentication
+
+## Last Updated
+2024-03-19T10:00:00Z
+`);
+
+      const simulator = new HookLifecycleSimulator(hookConfig);
+      await simulator.simulateSessionStart();
+
+      // Verify context was restored
+      expect(simulator.state.contextLoaded).toBe(true);
+    });
+  });
+
+  describe('Pre-Tool-Use Hooks', () => {
+    test('blocks modification of protected files', async () => {
+      const simulator = new HookLifecycleSimulator(hookConfig);
+
+      // Attempt to write to protected file
+      const result = await simulator.simulateToolUse('Write', {
+        file_path: '.env',
+        content: 'SECRET=value'
+      });
+
+      // Verify block
+      expect(result.blocked).toBe(true);
+      expect(result.reason).toContain('protected');
+    });
+
+    test('allows modification of normal files', async () => {
+      const simulator = new HookLifecycleSimulator(hookConfig);
+
+      // Attempt to write to normal file
+      const result = await simulator.simulateToolUse('Write', {
+        file_path: 'src/example.ts',
+        content: 'export const x = 1;'
+      });
+
+      // Verify success
+      expect(result.blocked).toBeUndefined();
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe('Post-Tool-Use Hooks', () => {
+    test('formats files after write', async () => {
+      const simulator = new HookLifecycleSimulator(hookConfig);
+
+      // Write a file
+      await simulator.simulateToolUse('Write', {
+        file_path: 'src/example.ts',
+        content: 'export const x = 1;'
+      });
+
+      // Verify file was formatted
+      const content = await fs.readFile('src/example.ts', 'utf-8');
+      expect(content).toMatch(/formatted/);
+    });
+  });
+});
+```
+
+### Context Monitor Hook Test
+
+From GSD's context monitor tests:
+
+```javascript
+// tests/hooks/context-monitor.test.js
+
+describe('Context Monitor Hook', () => {
+  let hook;
+
+  beforeEach(() => {
+    hook = require('../../../hooks/post-tool-use/gsd-context-monitor');
+  });
+
+  test('warns at 35% remaining', async () => {
+    // Setup: Write metrics below warning threshold
+    await writeContextMetrics({
+      remaining_percentage: 30,
+      used_pct: 70,
+      timestamp: Date.now()
+    });
+
+    // Run hook
+    const output = await runHook(hook);
+
+    // Verify warning
+    expect(output).toContain('Context Window Warning');
+    expect(output).toContain('30% remaining');
+  });
+
+  test('critical warning at 25% remaining', async () => {
+    await writeContextMetrics({
+      remaining_percentage: 20,
+      used_pct: 80,
+      timestamp: Date.now()
+    });
+
+    const output = await runHook(hook);
+
+    expect(output).toContain('Context Window Critical');
+    expect(output).toContain('IMMEDIATE ACTION REQUIRED');
+  });
+
+  test('debounces warnings', async () => {
+    // First warning should fire
+    await writeContextMetrics({
+      remaining_percentage: 30,
+      used_pct: 70,
+      timestamp: Date.now()
+    });
+
+    const output1 = await runHook(hook);
+    expect(output1).toContain('Warning');
+
+    // Second call should be debounced
+    const output2 = await runHook(hook);
+    expect(output2).toBe('');
+  });
+
+  test('escalation bypasses debounce', async () => {
+    // Warning level
+    await writeContextMetrics({
+      remaining_percentage: 30,
+      used_pct: 70,
+      timestamp: Date.now()
+    });
+
+    await runHook(hook);
+
+    // Escalate to critical
+    await writeContextMetrics({
+      remaining_percentage: 20,
+      used_pct: 80,
+      timestamp: Date.now()
+    });
+
+    const output = await runHook(hook);
+    expect(output).toContain('Critical');
+  });
+});
+```
+
+---
+
+## Integration Testing Across Components
+
+Integration testing verifies that framework components work together correctly.
+
+### Component Integration Test Structure
+
+```javascript
+// tests/integration/framework-integration.test.js
+
+describe('Framework Integration Tests', () => {
+  describe('Skill → Agent Integration', () => {
+    test('skill dispatches agent correctly', async () => {
+      const skill = new Skill('code-review');
+      const agentSpy = jest.spyOn(Agent, 'dispatch');
+
+      await skill.execute({ files: ['src/example.ts'] });
+
+      expect(agentSpy).toHaveBeenCalledWith('code-reviewer', {
+        files: ['src/example.ts'],
+        task: expect.stringContaining('review')
+      });
+    });
+
+    test('skill receives agent results', async () => {
+      const skill = new Skill('code-review');
+
+      // Mock agent response
+      Agent.dispatch = jest.fn().mockResolvedValue({
+        issues: [{ severity: 'major', message: 'Missing error handling' }]
+      });
+
+      const result = await skill.execute({ files: ['src/example.ts'] });
+
+      expect(result.issues).toBeDefined();
+      expect(result.issues).toHaveLength(1);
+    });
+  });
+
+  describe('Agent → Context File Integration', () => {
+    test('agent reads STATE.md correctly', async () => {
+      // Setup STATE.md
+      await fs.writeFile('STATE.md', `
+# State
+## Current Focus
+Implementing authentication
+`);
+
+      const agent = new Agent('gsd-planner');
+      const result = await agent.execute({ phase: '02' });
+
+      expect(result.contextLoaded).toBe(true);
+    });
+
+    test('agent writes STATE.md correctly', async () => {
+      const agent = new Agent('gsd-executor');
+
+      await agent.execute({ task: 'implement-jwt' });
+
+      const state = await fs.readFile('STATE.md', 'utf-8');
+      expect(state).toContain('implement-jwt');
+    });
+  });
+
+  describe('Hook → Context File Integration', () => {
+    test('session-start hook restores STATE.md', async () => {
+      // Setup STATE.md
+      await fs.writeFile('STATE.md', `
+# State
+## Current Focus
+Previous task
+`);
+
+      // Run session-start hook
+      await runSessionStartHook();
+
+      // Verify context was logged
+      const log = await fs.readFile('.framework/session-context.md', 'utf-8');
+      expect(log).toContain('Previous task');
+    });
+  });
+
+  describe('Command → Skill → Agent Integration', () => {
+    test('command invokes skill which dispatches agent', async () => {
+      const command = new Command('review');
+      const skillSpy = jest.spyOn(Skill, 'execute');
+      const agentSpy = jest.spyOn(Agent, 'dispatch');
+
+      await command.execute({ files: ['src/auth.ts'] });
+
+      // Verify command invoked skill
+      expect(skillSpy).toHaveBeenCalled();
+
+      // Verify skill dispatched agent
+      expect(agentSpy).toHaveBeenCalled();
+    });
+  });
+});
+```
+
+### End-to-End Workflow Test
+
+```javascript
+// tests/integration/e2e-workflow.test.js
+
+describe('End-to-End Workflow', () => {
+  test('complete feature development workflow', async () => {
+    // Setup: Create project structure
+    await setupProject({
+      files: {
+        'PROJECT.md': '# Test Project\n## Vision\nTest framework',
+        'STATE.md': '# State\n## Current Focus\nNone',
+        'ROADMAP.md': '# Roadmap\n## Milestones\n- [ ] Feature 1'
+      }
+    });
+
+    // Step 1: Plan phase
+    const planCommand = new Command('plan');
+    const planResult = await planCommand.execute({ phase: 'feature-1' });
+    expect(planResult.status).toBe('complete');
+
+    // Step 2: Execute plan
+    const executeCommand = new Command('execute');
+    const executeResult = await executeCommand.execute({ phase: 'feature-1' });
+    expect(executeResult.status).toBe('complete');
+
+    // Step 3: Verify implementation
+    const verifySkill = new Skill('verification');
+    const verifyResult = await verifySkill.execute({});
+    expect(verifyResult.passed).toBe(true);
+
+    // Verify context files updated
+    const state = await fs.readFile('STATE.md', 'utf-8');
+    expect(state).toContain('feature-1');
+    expect(state).toContain('complete');
+  });
+});
+```
+
+---
+
+## Baseline → Skill → Verify Methodology
+
+A structured approach to testing framework components.
+
+### Methodology Overview
+
+```markdown
+## Baseline → Skill → Verify Methodology
+
+This methodology ensures skills are tested thoroughly:
+
+1. **Baseline**: Establish expected behavior before testing
+2. **Skill**: Execute the skill with test input
+3. **Verify**: Confirm output matches expectations
+
+Each step has specific verification criteria.
+```
+
+### Step 1: Establish Baseline
+
+```javascript
+// tests/skills/baseline.test.js
+
+describe('Skill Baseline Tests', () => {
+  test('skill frontmatter is valid', async () => {
+    const skill = await Skill.load('code-review');
+
+    // Baseline: Required frontmatter fields
+    expect(skill.frontmatter.name).toBeDefined();
+    expect(skill.frontmatter.description).toBeDefined();
+    expect(skill.frontmatter.triggers).toBeArray();
+    expect(skill.frontmatter.triggers.length).toBeGreaterThan(0);
+  });
+
+  test('skill instructions are complete', async () => {
+    const skill = await Skill.load('code-review');
+
+    // Baseline: Required instruction sections
+    expect(skill.instructions).toBeDefined();
+    expect(skill.instructions).toContain('Step');
+    expect(skill.instructions).toContain('HARD-GATE');
+  });
+
+  test('skill checklist is verifiable', async () => {
+    const skill = await Skill.load('code-review');
+
+    // Baseline: Checklist items must be verifiable
+    skill.checklist.forEach(item => {
+      expect(item).toContain('[');
+      expect(item).toContain(']');
+      // Each item should be actionable
+      expect(item.toLowerCase()).toMatch(/verify|check|confirm|ensure|run/);
+    });
+  });
+});
+```
+
+### Step 2: Execute Skill
+
+```javascript
+// tests/skills/execution.test.js
+
+describe('Skill Execution Tests', () => {
+  test('skill executes all steps', async () => {
+    const skill = await Skill.load('code-review');
+    const context = createTestContext({
+      files: ['src/example.ts'],
+      mockFS: {
+        'src/example.ts': 'export const x = 1;'
+      }
+    });
+
+    const result = await skill.execute(context);
+
+    // Verify all steps executed
+    expect(result.stepsCompleted).toContain('gather-context');
+    expect(result.stepsCompleted).toContain('review-correctness');
+    expect(result.stepsCompleted).toContain('review-quality');
+    expect(result.stepsCompleted).toContain('review-security');
+    expect(result.stepsCompleted).toContain('document-findings');
+  });
+
+  test('skill stops at HARD-GATE when condition not met', async () => {
+    const skill = await Skill.load('verification-before-completion');
+    const context = createTestContext({
+      testsFailing: true
+    });
+
+    const result = await skill.execute(context);
+
+    // Verify skill stopped at HARD-GATE
+    expect(result.stoppedAt).toContain('HARD-GATE');
+    expect(result.stoppedAt).toContain('tests must pass');
+  });
+
+  test('skill completes when all conditions met', async () => {
+    const skill = await Skill.load('verification-before-completion');
+    const context = createTestContext({
+      testsFailing: false,
+      lintFailing: false,
+      buildFailing: false
+    });
+
+    const result = await skill.execute(context);
+
+    // Verify skill completed
+    expect(result.status).toBe('complete');
+    expect(result.completed).toBe(true);
+  });
+});
+```
+
+### Step 3: Verify Output
+
+```javascript
+// tests/skills/verification.test.js
+
+describe('Skill Verification Tests', () => {
+  test('skill output matches expected structure', async () => {
+    const skill = await Skill.load('code-review');
+    const result = await skill.execute(createTestContext());
+
+    // Verify: Output has required structure
+    expect(result).toHaveProperty('issues');
+    expect(result).toHaveProperty('summary');
+    expect(result).toHaveProperty('status');
+
+    // Verify: Issues are categorized
+    result.issues.forEach(issue => {
+      expect(issue).toHaveProperty('severity');
+      expect(issue).toHaveProperty('message');
+      expect(['critical', 'major', 'minor', 'suggestion']).toContain(issue.severity);
+    });
+  });
+
+  test('skill checklist is satisfied', async () => {
+    const skill = await Skill.load('code-review');
+    const result = await skill.execute(createTestContext());
+
+    // Verify: All checklist items are checked
+    skill.checklist.forEach(item => {
+      const itemId = extractChecklistId(item);
+      expect(result.checklistSatisfied).toContain(itemId);
+    });
+  });
+
+  test('skill output is reproducible', async () => {
+    const skill = await Skill.load('code-review');
+    const context = createTestContext();
+
+    // Execute twice with same input
+    const result1 = await skill.execute(context);
+    const result2 = await skill.execute(context);
+
+    // Verify: Same input produces same output
+    expect(result1.issues).toEqual(result2.issues);
+    expect(result1.summary).toEqual(result2.summary);
+  });
+});
+```
+
+### Complete Test Pattern
+
+```javascript
+// tests/skills/complete-pattern.test.js
+
+describe('Complete Baseline → Skill → Verify Pattern', () => {
+  let skill;
+  let baseline;
+
+  beforeAll(async () => {
+    // Step 1: Establish Baseline
+    skill = await Skill.load('code-review');
+
+    baseline = {
+      name: skill.frontmatter.name,
+      description: skill.frontmatter.description,
+      triggers: skill.frontmatter.triggers,
+      steps: extractSteps(skill.instructions),
+      hardGates: extractHardGates(skill.instructions),
+      checklist: skill.checklist
+    };
+  });
+
+  test('baseline: skill has required structure', () => {
+    expect(baseline.name).toBe('code-review');
+    expect(baseline.triggers).toContain('/review');
+    expect(baseline.steps.length).toBeGreaterThan(0);
+    expect(baseline.hardGates.length).toBeGreaterThan(0);
+  });
+
+  test('execution: skill executes without error', async () => {
+    const context = createTestContext({
+      files: ['src/example.ts']
+    });
+
+    // Step 2: Execute Skill
+    const result = await skill.execute(context);
+
+    expect(result.status).toBeDefined();
+    expect(result.status).not.toBe('error');
+  });
+
+  test('verification: skill produces correct output', async () => {
+    const context = createTestContext({
+      files: ['src/example.ts'],
+      mockFS: {
+        'src/example.ts': `
+          function add(a, b) {
+            return a + b;
+          }
+        `
+      }
+    });
+
+    // Step 3: Verify Output
+    const result = await skill.execute(context);
+
+    // Verify structure
+    expect(result).toHaveProperty('issues');
+    expect(result).toHaveProperty('status');
+
+    // Verify completeness
+    result.issues.forEach(issue => {
+      expect(issue).toHaveProperty('severity');
+      expect(issue).toHaveProperty('message');
+    });
+  });
+
+  test('verification: HARD-GATE blocks when condition not met', async () => {
+    const context = createTestContext({
+      files: ['src/example.ts'],
+      criticalIssue: true
+    });
+
+    const result = await skill.execute(context);
+
+    // Verify HARD-GATE worked
+    if (result.issues.some(i => i.severity === 'critical')) {
+      expect(result.status).toBe('blocked');
+      expect(result.blockedAt).toContain('HARD-GATE');
+    }
+  });
+});
+```
+
+---
+
 ## Summary
 
 Testing your AI workflow framework ensures predictable behavior and catches issues before they reach production.
 
 | Aspect | Approach |
 |--------|----------|
-| **Unit Tests** | Mock AI responses, verify component behavior |
-| **Integration Tests** | Test skill chains, agent dispatch, context updates |
-| **E2E Tests** | Verify complete workflows from start to finish |
-| **Mocks** | Deterministic responses for reproducible tests |
-| **Fixtures** | Reusable test data for consistent scenarios |
-| **CI/CD** | Automated testing on every push |
-| **Pre-commit** | Fast checks before commits |
-| **Regression** | Capture and prevent known bugs |
+| **Pressure Testing** | Test skills under difficult conditions |
+| **Agent Testing** | Simulate task contexts and verify behavior |
+| **Hook Testing** | Simulate lifecycle events and verify responses |
+| **Integration Testing** | Test component interactions |
+| **Baseline → Skill → Verify** | Structured testing methodology |
+
+| Test Type | Location | Purpose | Speed |
+|-----------|----------|---------|-------|
+| Unit Tests | `test/unit/` | Component behavior in isolation | Fast |
+| Pressure Tests | `test/pressure/` | Skill resilience under pressure | Medium |
+| Agent Tests | `test/agents/` | Agent behavior with contexts | Medium |
+| Hook Tests | `test/hooks/` | Lifecycle event handling | Fast |
+| Integration Tests | `test/integration/` | Component interactions | Medium |
+| E2E Tests | `test/e2e/` | Full user scenarios | Slow |
 
 ---
 
@@ -1004,7 +2075,8 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 - **Mock** - Simulated response for predictable testing
 - **Fixture** - Reusable test data
 - **HARD-GATE** - Mandatory checkpoint in workflow
-- **Regression Test** - Test that prevents reoccurrence of known bugs
+- **Pressure Testing** - Testing under challenging conditions
+- **Lifecycle Simulation** - Simulating hook lifecycle events
 
 ---
 
