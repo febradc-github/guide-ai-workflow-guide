@@ -564,6 +564,426 @@ EFFECT: Next session can resume immediately with full context
 
 ---
 
+## File-Based State Machine Patterns
+
+Context files can be organized as a state machine, where each file represents a specific state and transitions are managed through structured updates.
+
+### State Machine Architecture
+
+```
+State Files:
+├── PROJECT.md        # Immutable state (rarely changes)
+├── REQUIREMENTS.md   # Milestone state (changes per milestone)
+├── ROADMAP.md        # Progress state (changes weekly)
+├── STATE.md          # Current session state (changes daily)
+└── PLAN.md          # Active work state (changes per task)
+```
+
+### State Transitions
+
+Each state file has defined transition rules:
+
+```markdown
+# State Transition Rules
+
+PROJECT.md:
+  - Transitions: Only on major vision/architecture changes
+  - Trigger: Human approval required
+  - Frequency: Quarterly or less
+
+REQUIREMENTS.md:
+  - Transitions: At milestone boundaries
+  - Trigger: Milestone completion or scope change
+  - Frequency: Per milestone
+
+STATE.md:
+  - Transitions: Every session
+  - Trigger: Session start/end, task completion
+  - Frequency: Daily
+
+PLAN.md:
+  - Transitions: Per feature implementation
+  - Trigger: Task completion, plan update
+  - Frequency: Per feature
+```
+
+### Real Example from Get Shit Done (GSD)
+
+The GSD framework implements a sophisticated state machine with phase management:
+
+```markdown
+# GSD State Machine
+
+.planning/
+├── STATE.md           # Current position, decisions, blockers
+├── ROADMAP.md         # Phase progress tracking
+├── REQUIREMENTS.md    # Active requirements with traceability
+└── phases/
+    └── XX-phase-name/
+        ├── PLAN.md    # Task breakdown for phase
+        └── SUMMARY.md # Completion record
+
+State Transitions:
+1. Session Start → Read STATE.md for position
+2. Task Complete → Update STATE.md, advance position
+3. Phase Complete → Create SUMMARY.md, update ROADMAP.md
+4. Blocker Found → Update STATE.md blockers section
+```
+
+### State Lock Pattern
+
+Critical decisions can be "locked" to prevent re-litigation:
+
+```markdown
+# STATE.md
+
+## Locked Decisions
+
+These decisions are NON-NEGOTIABLE during this phase:
+
+1. **Architecture: Using PostgreSQL for primary database**
+   - Locked: 2024-03-15
+   - Rationale: Team decision, documented in ADR-001
+   - Unlock: Phase 2 review or major incident
+
+2. **Auth Strategy: JWT with refresh tokens**
+   - Locked: 2024-03-16
+   - Rationale: Security review approved
+   - Unlock: Security vulnerability discovered
+```
+
+---
+
+## Context Propagation Between Agents
+
+When dispatching agents, context must be carefully curated and propagated to ensure quality.
+
+### The Context Payload Pattern
+
+When dispatching a subagent, construct a focused context payload:
+
+```markdown
+## Context Payload for Subagent
+
+### Minimal Payload (Recommended)
+- Task description (what to do)
+- Relevant files (which files to read)
+- Success criteria (how to verify)
+- Constraints (what NOT to do)
+
+### Full Payload (When Needed)
+- Task description
+- Relevant files
+- Success criteria
+- Constraints
+- Key decisions (from STATE.md)
+- Architecture context (from PROJECT.md)
+```
+
+### Fresh Context Allocation
+
+From the Superpowers framework, subagents receive fresh context:
+
+```markdown
+Why Fresh Context Matters:
+
+Main Agent Context (crowded, 150k tokens):
+├── Original requirements
+├── Long conversation history
+├── Previous debugging attempts
+├── Off-topic discussions
+└── Current task
+
+Subagent Context (fresh, 5k tokens focused):
+├── Task description
+├── Relevant code files
+├── Success criteria
+└── Constraints
+
+Benefits:
+- Subagent has full token budget available
+- No pollution from irrelevant history
+- Better focus on task at hand
+- No inherited misconceptions
+```
+
+### Context Payload Construction
+
+From GSD's agent dispatching:
+
+```markdown
+## Context Construction for Agent Dispatch
+
+1. Identify task scope
+   - What files does this task touch?
+   - What decisions are locked?
+   - What context is essential?
+
+2. Construct payload
+   ```json
+   {
+     "task": "Implement user authentication",
+     "files": ["src/auth/login.ts", "src/auth/middleware.ts"],
+     "success_criteria": ["Tests pass", "JWT tokens generated"],
+     "constraints": ["Use existing database schema", "No new dependencies"],
+     "locked_decisions": ["PostgreSQL for storage", "JWT for tokens"]
+   }
+   ```
+
+3. Dispatch agent with payload
+   - Agent reads only specified files
+   - Agent sees only essential context
+   - Agent cannot access irrelevant context
+
+4. Collect results
+   - Agent returns structured output
+   - Main agent aggregates results
+   - STATE.md updated with outcomes
+```
+
+### Context Handoff Protocol
+
+When work transfers between agents:
+
+```markdown
+## Handoff Protocol
+
+1. Source agent completes task
+   ├── Runs verification
+   ├── Documents completion
+   └── Creates handoff summary
+
+2. Source agent updates STATE.md
+   ├── Records decisions made
+   └── Notes any blockers
+
+3. Handoff summary includes:
+   ├── What was done
+   ├── What was found
+   ├── What remains
+   └── Recommendations for next agent
+
+4. Destination agent receives:
+   ├── Handoff summary (focused)
+   ├── Essential context (curated)
+   └── Success criteria (clear)
+```
+
+---
+
+## Size Limits and Quality Degradation Thresholds
+
+Context window management requires monitoring size and quality degradation.
+
+### Size Thresholds
+
+```markdown
+## Context Size Guidelines
+
+| Context Level | Token Count | Quality | Recommended Action |
+|--------------|-------------|---------|-------------------|
+| Fresh | < 20% used | Optimal | Continue working |
+| Comfortable | 20-40% used | Good | Continue, monitor |
+| Moderate | 40-60% used | Acceptable | Consider context refresh |
+| Crowded | 60-80% used | Degraded | Dispatch subagent or compress |
+| Critical | > 80% used | Severely degraded | Save state, start fresh |
+
+Quality Impact:
+- Fresh: Full reasoning capability
+- Comfortable: Minor overhead, still efficient
+- Moderate: Some information loss risk
+- Crowded: Reasoning quality degrades
+- Critical: High error rate, context rot
+```
+
+### Quality Degradation Signals
+
+From the Superpowers framework's context monitor:
+
+```markdown
+## Quality Degradation Thresholds
+
+WARNING (35% remaining):
+- Wrap up current task
+- Avoid starting complex new work
+- Consider checkpoint
+
+CRITICAL (25% remaining):
+- Stop immediately
+- Save state to STATE.md
+- Start fresh session
+
+From GSD context-monitor:
+
+| Level | Remaining | Agent Behavior |
+|-------|-----------|----------------|
+| Normal | > 35% | No warning |
+| WARNING | <= 35% | Wrap up current task |
+| CRITICAL | <= 25% | Stop immediately, save state |
+
+Debounce: To avoid spamming warnings:
+- First warning fires immediately
+- Subsequent warnings require 5 tool uses between them
+- Severity escalation bypasses debounce
+```
+
+### Monitoring Implementation
+
+From GSD's statusline hook implementation:
+
+```json
+// Context metrics bridge file
+{
+  "session_id": "abc123",
+  "remaining_percentage": 28.5,
+  "used_pct": 71,
+  "timestamp": 1708200000
+}
+
+// Threshold check logic
+const THRESHOLDS = {
+  NORMAL: 35,     // Above this: no warning
+  WARNING: 25,    // Above this: warning
+  CRITICAL: 0     // Below WARNING: critical
+};
+```
+
+### Context Compression Strategies
+
+```markdown
+## Compression Techniques
+
+1. **Summarization**
+   - Replace detailed history with summaries
+   - Keep recent decisions verbatim
+   - Archive old context to files
+
+2. **File Offloading**
+   - Move context to STATE.md
+   - Reference files instead of including content
+   - Use @-references for lazy loading
+
+3. **Subagent Dispatch**
+   - Send complex tasks to fresh agents
+   - Collect structured results
+   - Only essential info returns
+
+4. **Wave Reset**
+   - Complete current wave
+   - Summarize outcomes
+   - Start fresh for next wave
+```
+
+---
+
+## Real Examples from Frameworks
+
+### Get Shit Done Context Pattern
+
+GSD uses structured context files with phase-based organization:
+
+```markdown
+# .planning/STATE.md Structure
+
+## Current Position
+- Phase: 2 - User Authentication
+- Plan: 3 - Implement JWT
+- Task: 5 - Add refresh token rotation
+- Status: In Progress
+
+## Locked Decisions
+| Decision | Locked | Rationale | Unlock Condition |
+|----------|--------|------------|------------------|
+| Use PostgreSQL | 2024-03-15 | Team ADR-001 | Phase 2 review |
+| JWT for auth | 2024-03-16 | Security approved | Vulnerability |
+
+## Blockers
+| Blocker | Since | Impact | Owner |
+|---------|-------|--------|-------|
+| API credentials | 2024-03-18 | Cannot test OAuth | Ops team |
+
+## Decisions Made This Session
+1. Chose jose library for JWT (2024-03-19)
+   - Rationale: Smaller bundle size than jsonwebtoken
+   - Alternatives: jsonwebtoken, auth0-node
+
+## Next Steps
+1. Complete refresh token rotation
+2. Add token validation middleware
+3. Write integration tests
+```
+
+### Superpowers Fresh Context Pattern
+
+The Superpowers framework explicitly manages subagent context:
+
+```markdown
+## Subagent Context Pattern (from subagent-driven-development)
+
+When dispatching an implementer subagent:
+1. Read plan file once
+2. Extract all tasks with full text
+3. Note context and dependencies
+4. Construct minimal payload:
+
+   Task 1: Hook installation script
+   Files: src/install.ts, tests/install.test.ts
+   Context: @~/.claude/skills/using-superpowers/references/hooks.md
+   Success: Tests pass, hook installs correctly
+
+Why this matters:
+- Subagent doesn't read plan file (you provide text)
+- No inherited session context
+- No previous debugging history
+- Complete information upfront
+```
+
+---
+
+## Context Anti-Patterns and Solutions
+
+### Anti-Pattern: Context Explosion
+
+```markdown
+Problem: Including everything in context
+Files: 100 files included
+Size: 150,000 tokens
+Result: Agent quality degrades significantly
+
+Solution: Curate context carefully
+Files: 5-10 essential files
+Size: < 20,000 tokens
+Result: Agent performs optimally
+```
+
+### Anti-Pattern: Stale Context
+
+```markdown
+Problem: STATE.md not updated after decisions
+Result: Agents make contradictory decisions
+
+Solution: Update STATE.md immediately after decisions
+1. Record decision
+2. Add rationale
+3. Note alternatives considered
+4. Update timestamp
+```
+
+### Anti-Pattern: Missing Handoff
+
+```markdown
+Problem: Agent completes work, doesn't document
+Result: Next agent wastes time re-discovering
+
+Solution: Complete handoff protocol
+1. Document what was done
+2. Document what remains
+3. Document blockers found
+4. Update STATE.md
+```
+
+---
+
 ## See Also
 
 - [Multi-Agent Orchestration](../03-advanced-patterns/multi-agent-orchestration.md) - Wave execution deep dive
