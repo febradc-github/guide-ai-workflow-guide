@@ -540,6 +540,236 @@ test_git_safety_blocks_git_dir() {
 
 ---
 
+## Node.js Hook Implementation
+
+For complex hook logic, Node.js provides more capabilities than shell scripts: file I/O, JSON parsing, API calls, and complex conditionals.
+
+### stdin/stdout Communication Pattern
+
+Hooks receive input through stdin and communicate results through stdout:
+
+```javascript
+#!/usr/bin/env node
+// Hook receives JSON via stdin
+let input = '';
+
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => input += chunk);
+process.stdin.on('end', () => {
+    try {
+        const data = JSON.parse(input);
+        // Process data...
+
+        // Output result via stdout
+        const result = { /* ... */ };
+        process.stdout.write(JSON.stringify(result));
+    } catch (e) {
+        // Silent fail - don't break tool execution
+        process.exit(0);
+    }
+});
+```
+
+**Key points:**
+- Read input from stdin (JSON format)
+- Write output to stdout
+- Exit with code 0 for success, non-zero for block/warn
+- Never throw unhandled exceptions
+
+### Timeout Management
+
+Hooks must complete quickly. Use timeouts to prevent hanging:
+
+```javascript
+#!/usr/bin/env node
+// Timeout guard: exit silently if stdin doesn't arrive
+const STDIN_TIMEOUT = 3000; // 3 seconds
+
+const stdinTimeout = setTimeout(() => process.exit(0), STDIN_TIMEOUT);
+
+let input = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => input += chunk);
+process.stdin.on('end', () => {
+    clearTimeout(stdinTimeout);
+    // Process input...
+});
+```
+
+**Why timeouts matter:**
+- Windows/Git Bash may have pipe issues
+- Large outputs can cause slow piping
+- Platform may kill process after timeout
+- Better to exit silently than hang
+
+### Input Data Structure
+
+Hooks receive structured data:
+
+```javascript
+// Input structure varies by hook type
+const data = {
+    // Session information
+    session_id: 'abc123',
+    workspace: { current_dir: '/path/to/project' },
+
+    // Tool use data (for pre-tool-use / post-tool-use)
+    tool_name: 'Write',
+    tool_input: { file_path: '/src/file.ts', content: '...' },
+
+    // Context window data (for statusline hooks)
+    model: { display_name: 'Claude' },
+    context_window: { remaining_percentage: 65 }
+};
+```
+
+### Real Example: Statusline Hook (gsd-statusline.js)
+
+From the Get Shit Done framework, this hook displays context usage in the statusline:
+
+```javascript
+#!/usr/bin/env node
+// Shows: model | current task | directory | context usage
+
+const fs = require('fs');
+const path = require('path');
+
+let input = '';
+const stdinTimeout = setTimeout(() => process.exit(0), 3000);
+
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => input += chunk);
+process.stdin.on('end', () => {
+    clearTimeout(stdinTimeout);
+    try {
+        const data = JSON.parse(input);
+        const model = data.model?.display_name || 'Claude';
+        const remaining = data.context_window?.remaining_percentage;
+
+        // Build context usage display
+        let ctx = '';
+        if (remaining != null) {
+            const used = Math.round(100 - remaining);
+            const filled = Math.floor(used / 10);
+            const bar = '█'.repeat(filled) + '░'.repeat(10 - filled);
+
+            // Color based on usage
+            if (used < 50) {
+                ctx = ` \x1b[32m${bar} ${used}%\x1b[0m`;  // Green
+            } else if (used < 65) {
+                ctx = ` \x1b[33m${bar} ${used}%\x1b[0m`;  // Yellow
+            } else {
+                ctx = ` \x1b[31m${bar} ${used}%\x1b[0m`;  // Red
+            }
+        }
+
+        // Output statusline
+        process.stdout.write(`${model} │ ${path.basename(process.cwd())}${ctx}`);
+    } catch (e) {
+        // Silent fail
+        process.exit(0);
+    }
+});
+```
+
+### Real Example: Context Monitor Hook (gsd-context-monitor.js)
+
+This hook monitors context usage and injects warnings when context is low:
+
+```javascript
+#!/usr/bin/env node
+// PostToolUse hook - reads context metrics and injects warnings
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const WARNING_THRESHOLD = 35;  // remaining <= 35%
+const CRITICAL_THRESHOLD = 25; // remaining <= 25%
+const DEBOUNCE_CALLS = 5;      // min tool uses between warnings
+
+let input = '';
+const stdinTimeout = setTimeout(() => process.exit(0), 10000);
+
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', chunk => input += chunk);
+process.stdin.on('end', () => {
+    clearTimeout(stdinTimeout);
+    try {
+        const data = JSON.parse(input);
+        const sessionId = data.session_id;
+
+        // Read metrics from statusline bridge file
+        const metricsPath = path.join(os.tmpdir(), `claude-ctx-${sessionId}.json`);
+        if (!fs.existsSync(metricsPath)) process.exit(0);
+
+        const metrics = JSON.parse(fs.readFileSync(metricsPath, 'utf8'));
+        const remaining = metrics.remaining_percentage;
+
+        // No warning needed
+        if (remaining > WARNING_THRESHOLD) process.exit(0);
+
+        // Build warning message
+        const isCritical = remaining <= CRITICAL_THRESHOLD;
+        const message = isCritical
+            ? `CONTEXT CRITICAL: Usage at ${100-remaining}%. Inform user before starting new work.`
+            : `CONTEXT WARNING: Usage at ${100-remaining}%. Avoid complex operations.`;
+
+        // Output as additional context (agent sees this)
+        const output = {
+            hookSpecificOutput: {
+                hookEventName: "PostToolUse",
+                additionalContext: message
+            }
+        };
+
+        process.stdout.write(JSON.stringify(output));
+    } catch (e) {
+        process.exit(0); // Silent fail
+    }
+});
+```
+
+### Hook Debugging
+
+**Testing hooks manually:**
+
+```bash
+# Test with mock input
+echo '{"session_id": "test", "context_window": {"remaining_percentage": 30}}' | node hooks/gsd-context-monitor.js
+
+# Check exit code
+echo "Exit code: $?"
+
+# View output
+# Should see warning message if context is low
+```
+
+**Debug logging:**
+
+```javascript
+// Add debug logging (remove in production)
+const DEBUG = process.env.DEBUG_HOOKS === 'true';
+
+function debug(...args) {
+    if (DEBUG) console.error('[DEBUG]', ...args);
+}
+
+debug('Input received:', input);
+debug('Processing context metrics');
+```
+
+**Common issues:**
+
+| Issue | Cause | Solution |
+|-------|-------|----------|
+| Hook hangs | stdin not closing | Add timeout guard |
+| Hook crashes | JSON parse error | Wrap in try/catch |
+| No output | Silent failure | Check exit code, add debug logging |
+| Wrong format | Missing hookSpecificOutput | Use correct output structure |
+
+---
+
 ## Summary
 
 Hooks are powerful lifecycle event handlers that enable automation, validation, and integration throughout an AI workflow framework:
