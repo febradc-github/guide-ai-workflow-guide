@@ -14,7 +14,7 @@ Before reading this document, you should understand:
 
 ---
 
-## Skill Not Triggering
+## Skill Not Activating
 
 When a skill does not activate as expected, check these common causes.
 
@@ -23,6 +23,7 @@ When a skill does not activate as expected, check these common causes.
 - Skill does not activate when expected
 - Wrong skill activates instead
 - No response to trigger phrases
+- Skill works sometimes but not others
 
 ### Causes and Solutions
 
@@ -49,51 +50,84 @@ triggers:
   - "implement using tdd"
 ```
 
-#### Naming Conflicts
+#### Platform Activation Differences
 
-**Problem:** Multiple skills have similar trigger patterns, causing ambiguity.
+Different platforms handle skill triggers differently. Understanding these differences is critical for cross-platform frameworks.
 
-```yaml
-# Skill A: code-review
-triggers:
-  - "review code"
-  - "check code quality"
-
-# Skill B: security-review
-triggers:
-  - "review code"
-  - "security check"
-```
-
-**Solution:** Use unique prefixes or make triggers more specific.
-
-```yaml
-# Skill A: code-review
-triggers:
-  - "code review"
-  - "review code quality"
-  - "quality review"
-
-# Skill B: security-review
-triggers:
-  - "security review"
-  - "security audit"
-  - "check for vulnerabilities"
-```
-
-#### Platform Differences
-
-Different AI platforms handle skill triggers differently.
-
-| Platform | Trigger Behavior |
-|----------|-----------------|
-| Claude Code | Uses Skill tool, requires explicit activation |
-| Gemini CLI | Uses `activate_skill` tool, pattern matching |
-| Cursor | Configuration-based trigger detection |
+| Platform | Activation Method | Common Issues |
+|----------|-------------------|---------------|
+| Claude Code | Skill tool, auto-detection | Requires explicit trigger match |
+| Gemini CLI | `activate_skill` tool | Manual activation required |
+| Codex | AGENTS.md keyword match | Pattern matching less precise |
+| Cursor | .cursorrules patterns | No native skill system |
 
 **Solution:** Test triggers on your target platform and adjust accordingly. See [Platform Adaptation](02_platform-adaptation.md) for platform-specific details.
 
-#### Debugging Trigger Issues
+#### Skill File Issues
+
+**Problem:** Skill file not found or not loaded.
+
+```bash
+# Check skill file location
+ls -la .claude/skills/
+# Expected output: skill-name.md files
+
+# Check frontmatter format
+head -20 .claude/skills/my-skill.md
+```
+
+**Common issues:**
+- File in wrong directory
+- Missing `.md` extension
+- Invalid YAML frontmatter
+- Syntax errors in markdown
+
+**Solution:** Verify file location and format.
+
+```markdown
+# Correct skill file structure
+---
+name: my-skill
+description: Brief description
+triggers:
+  - "trigger phrase"
+---
+
+# Skill Title
+
+## Instructions
+[Workflow steps]
+
+## Checklist
+- [ ] Item 1
+- [ ] Item 2
+```
+
+#### Dependency Issues
+
+**Problem:** Skill has dependencies that aren't loaded.
+
+```yaml
+# Skill with dependencies
+---
+name: deploy
+dependencies:
+  - test
+  - build
+---
+```
+
+**Solution:** Ensure dependent skills are run first.
+
+```markdown
+## Instructions
+
+1. Run test skill first (dependency)
+2. Run build skill second (dependency)
+3. Continue with deployment
+```
+
+#### Debugging Skill Activation
 
 Add explicit trigger keywords to test:
 
@@ -103,25 +137,272 @@ Add explicit trigger keywords to test:
 2. Invoke the skill with that exact phrase
 3. If it works, the skill is loaded correctly
 4. Expand trigger patterns gradually
+5. Test each trigger variation
 ```
 
 ---
 
-## Context Not Preserved Across Sessions
+## Agent Not Dispatching
 
-When context appears lost between sessions, verify file configuration.
+When agents fail to dispatch or coordinate properly, check these issues.
 
 ### Symptoms
 
-- Previous decisions not remembered
-- STATE.md content not loaded
-- Project context missing at session start
+- Agent never starts
+- Subagent times out
+- Wrong agent dispatched
+- Agents conflict with each other
 
 ### Causes and Solutions
 
-#### Incorrect File Locations
+#### Agent Configuration Issues
 
-**Problem:** Context files are not in the expected locations.
+**Problem:** Agent file missing required fields.
+
+```yaml
+# Missing required fields
+---
+description: Code reviewer agent
+---
+# Missing: name, triggers
+```
+
+**Solution:** Include all required fields.
+
+```yaml
+---
+name: code-reviewer
+description: Security-focused code reviewer
+triggers:
+  - "review code"
+  - "code review"
+model: inherit
+tools: Read, Grep, Glob
+---
+```
+
+#### Subagent Resource Limits
+
+**Problem:** Too many concurrent subagents.
+
+**Symptoms:**
+- Timeout errors
+- Incomplete responses
+- Platform rate limiting
+
+**Solution:** Reduce concurrent subagents or run sequentially.
+
+```markdown
+## Sequential Execution Pattern
+
+Instead of dispatching all tasks in parallel:
+1. Dispatch task A, wait for completion
+2. Dispatch task B, wait for completion
+3. Continue sequentially
+```
+
+#### Agent Tool Restrictions
+
+**Problem:** Agent lacks required tool access.
+
+```yaml
+# Agent without tools
+---
+name: file-writer
+description: Writes files
+---
+# Missing tools specification
+```
+
+**Solution:** Specify required tools.
+
+```yaml
+---
+name: file-writer
+description: Writes files
+tools: Write, Edit, Read
+---
+```
+
+#### Subagent Context Isolation
+
+**Problem:** Subagent lacks necessary context.
+
+**Symptoms:**
+- Subagent asks for information parent had
+- Subagent duplicates work parent already did
+- Subagent makes inconsistent decisions
+
+**Solution:** Pass context explicitly to subagent.
+
+```markdown
+## Subagent Dispatch
+
+When dispatching subagent, include:
+
+1. **Objective**: Clear, specific task
+2. **Context**: Relevant files to read
+3. **Constraints**: What to avoid
+4. **Output**: Expected format
+
+Example dispatch:
+"You are a test engineer. Read src/auth.ts and write comprehensive unit tests. Focus on edge cases. Output: test file path."
+```
+
+#### Platform Subagent Support
+
+| Platform | Subagent Support | Notes |
+|----------|------------------|-------|
+| Claude Code | Full | Agent tool available |
+| Gemini CLI | Limited | Check documentation |
+| Codex | None | Use sequential execution |
+| Cursor | None | Use sequential execution |
+
+---
+
+## Hook Not Firing
+
+When hooks don't execute as expected, check these issues.
+
+### Symptoms
+
+- Session-start hooks don't run
+- Pre-tool-use hooks not blocking
+- Post-tool-use hooks not formatting
+- Hook errors silently ignored
+
+### Causes and Solutions
+
+#### Hook Configuration Issues
+
+**Problem:** Hooks not properly configured in hooks.json.
+
+```json
+// Wrong: Missing hooks wrapper
+{
+  "session-start": [
+    { "name": "restore", "script": "hooks/restore.sh" }
+  ]
+}
+```
+
+**Solution:** Use correct structure.
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "hooks/session-start",
+            "async": false
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### Hook Script Issues
+
+**Problem:** Hook script not executable or missing.
+
+```bash
+# Check hook script
+ls -la hooks/session-start
+# Should show: -rwxr-xr-x (executable)
+
+# Check script content
+cat hooks/session-start
+```
+
+**Solution:** Make script executable and verify content.
+
+```bash
+# Make executable
+chmod +x hooks/session-start
+
+# Test manually
+./hooks/session-start
+```
+
+#### Hook Timing Issues
+
+**Problem:** Hook timing conflicts with other operations.
+
+**Symptoms:**
+- Hook runs but too late
+- Hook interferes with tool operation
+- Race conditions between hooks
+
+**Solution:** Adjust hook timing and async settings.
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "hooks/validate.sh",
+            "async": false,
+            "timeout": 5000
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### Platform Hook Support
+
+| Platform | Hook Support | Limitations |
+|----------|--------------|-------------|
+| Claude Code | Full | JSON configuration |
+| Gemini CLI | Partial | YAML configuration |
+| Codex | None | Use pre-commit hooks |
+| Cursor | None | Use IDE automation |
+| OpenCode | Full | YAML configuration |
+
+**Workaround for platforms without hooks:**
+
+```yaml
+# Use pre-commit hooks instead
+# .pre-commit-config.yaml
+repos:
+  - repo: local
+    hooks:
+      - id: validate-state
+        name: Validate STATE.md
+        entry: ./scripts/validate-state.sh
+        language: script
+```
+
+---
+
+## Context File Issues
+
+When context files cause problems, check these common issues.
+
+### Symptoms
+
+- Context not preserved across sessions
+- STATE.md not loaded
+- PROJECT.md content ignored
+- Context files out of sync
+
+### Causes and Solutions
+
+#### File Location Issues
+
+**Problem:** Context files not in expected locations.
 
 Framework expects files in specific locations:
 
@@ -130,17 +411,19 @@ project-root/
   |-- PROJECT.md      # Must be in root
   |-- STATE.md        # Must be in root
   |-- ROADMAP.md      # Must be in root
-  |-- .framework/
-       |-- hooks.json
+  |-- .planning/      # Alternative location
+       |-- PROJECT.md
+       |-- STATE.md
 ```
 
 **Solution:** Verify file locations match framework expectations.
 
 ```bash
-# Check if context files exist in the correct location
+# Check if context files exist in correct location
 ls -la PROJECT.md STATE.md ROADMAP.md
 
-# Expected output: all three files listed
+# Alternative: check .planning directory
+ls -la .planning/
 ```
 
 #### File Format Issues
@@ -185,201 +468,14 @@ In Progress - 60% complete
 2026-03-19
 ```
 
-#### Hooks Not Loading Context
+#### Context Window Overflow
 
-**Problem:** Session-start hooks are not configured to restore context.
-
-**Solution:** Verify hooks.json includes context restoration.
-
-```json
-{
-  "hooks": {
-    "session-start": [
-      {
-        "name": "context-restoration",
-        "script": "hooks/session-start",
-        "description": "Restores project context from state files"
-      }
-    ]
-  }
-}
-```
-
----
-
-## Subagent Coordination Failures
-
-When multiple agents fail to coordinate properly, check task definitions.
-
-### Symptoms
-
-- Tasks complete out of order
-- Dependencies not respected
-- Agents produce conflicting work
-
-### Causes and Solutions
-
-#### Missing Dependencies
-
-**Problem:** Tasks are defined without proper dependency chains.
-
-```xml
-<!-- INCORRECT: No dependencies specified -->
-<task id="deploy">
-  <description>Deploy to production</description>
-</task>
-
-<task id="test">
-  <description>Run integration tests</description>
-</task>
-```
-
-**Solution:** Define explicit dependencies.
-
-```xml
-<!-- CORRECT: Dependencies specified -->
-<task id="test" depends-on="build">
-  <description>Run integration tests</description>
-</task>
-
-<task id="deploy" depends-on="test">
-  <description>Deploy to production</description>
-</task>
-```
-
-#### Dependency Cycles
-
-**Problem:** Circular dependencies prevent execution.
-
-```xml
-<!-- INCORRECT: Circular dependency -->
-<task id="A" depends-on="B">...</task>
-<task id="B" depends-on="C">...</task>
-<task id="C" depends-on="A">...</task>
-```
-
-**Solution:** Restructure tasks to eliminate cycles. Identify the logical order and adjust dependencies.
-
-#### Resource Limits
-
-**Problem:** Too many concurrent subagents exhaust resources.
+**Problem:** Loading too many context files bloats the context window.
 
 **Symptoms:**
-- Timeout errors
-- Incomplete responses
-- Platform rate limiting
-
-**Solution:** Reduce concurrent subagents or run sequentially.
-
-```markdown
-## Sequential Execution Pattern
-Instead of dispatching all tasks in parallel:
-1. Dispatch task A, wait for completion
-2. Dispatch task B, wait for completion
-3. Continue sequentially
-```
-
----
-
-## Verification Failures
-
-When verification commands fail, diagnose the root cause.
-
-### Symptoms
-
-- Tests fail unexpectedly
-- Build commands error
-- Lint warnings block workflow
-
-### Causes and Solutions
-
-#### Environment Issues
-
-**Problem:** Missing dependencies in the environment.
-
-```bash
-# Check for missing dependencies
-npm list --depth=0
-# or
-pip list
-```
-
-**Solution:** Ensure all dependencies are installed.
-
-```bash
-npm install
-# or
-pip install -r requirements.txt
-```
-
-#### Test Flakiness
-
-**Problem:** Tests fail intermittently due to timing or external services.
-
-**Symptoms:**
-- Tests pass locally but fail in CI
-- Random failures across runs
-- Timing-related failures
-
-**Solution:**
-
-1. Identify flaky tests by running multiple times
-2. Mock external services
-3. Increase timeouts for timing-sensitive tests
-4. Isolate tests that depend on shared state
-
-#### Wrong Verification Commands
-
-**Problem:** Task definition contains incorrect verification commands.
-
-```xml
-<!-- INCORRECT: Wrong test command -->
-<task id="unit-tests">
-  <verify>npm run test:e2e</verify>  <!-- Should be unit tests -->
-</task>
-```
-
-**Solution:** Update verification commands in task definitions.
-
-```xml
-<!-- CORRECT: Appropriate test command -->
-<task id="unit-tests">
-  <verify>npm test</verify>
-</task>
-```
-
-#### Manual Verification
-
-When automated verification fails, run commands manually to diagnose:
-
-```bash
-# Run the exact verification command
-npm test -- --verbose
-
-# Check for specific test file
-npx jest tests/unit/mytest.test.js --verbose
-
-# Review error output carefully
-npm run build 2>&1 | tee build.log
-```
-
----
-
-## Performance Issues
-
-When framework performance degrades, optimize context and execution.
-
-### Symptoms
-
-- Slow AI responses
-- Context window exceeded errors
-- Timeouts during execution
-
-### Causes and Solutions
-
-#### Too Many Context Files
-
-**Problem:** Loading excessive context files bloats the context window.
+- AI forgets earlier context
+- Responses become generic
+- Quality degradation
 
 **Solution:** Load only relevant context files for each task.
 
@@ -391,115 +487,120 @@ PROJECT.md + STATE.md + ROADMAP.md + REQUIREMENTS.md + CONTEXT.md
 PROJECT.md + STATE.md (for current task context)
 ```
 
-#### Overly Long Context Files
+#### Context File Synchronization
 
-**Problem:** Context files contain too much information, exceeding token limits.
+**Problem:** Multiple context files contradict each other.
 
-**Solution:** Keep context files concise and current.
-
-```markdown
-# BAD: Verbose context file
-## All Previous Decisions (50 decisions listed...)
-
-# GOOD: Summary with current focus
-## Recent Decisions
-- Use PostgreSQL for database (2026-03-15)
-- Implement REST API first (2026-03-18)
-
-## Current Focus
-Authentication implementation
-```
-
-#### Too Many Subagents
-
-**Problem:** Dispatching too many agents in parallel overwhelms the platform.
-
-**Solution:** Batch tasks into waves based on dependencies.
+**Solution:** Establish clear ownership and update order.
 
 ```markdown
-# Wave Execution Pattern
-Wave 1: [task-a, task-b] (independent tasks)
-Wave 2: [task-c] (depends on Wave 1)
-Wave 3: [task-d] (depends on Wave 2)
+## Update Order
+
+1. PLAN.md - Update after task completion
+2. STATE.md - Update at session end
+3. ROADMAP.md - Update weekly or at milestones
+4. PROJECT.md - Update rarely (major changes only)
 ```
 
 ---
 
-## Debug Logging and Diagnostics
+## Platform-Specific Problems
 
-### Enabling Verbose Logging
+Issues that only occur on specific platforms.
 
-Most platforms support verbose logging for troubleshooting:
+### Claude Code Issues
 
+#### Skill Activation Timeout
+
+**Symptoms:** Skill takes too long to activate or times out.
+
+**Solutions:**
+- Reduce skill file size
+- Split large skills into smaller ones
+- Use lazy-loading for skill resources
+- Check for circular dependencies
+
+#### Hook Execution Errors
+
+**Symptoms:** Hooks fail with permission or path errors.
+
+**Solutions:**
 ```bash
-# Claude Code
-claude-code --verbose
+# Check hook permissions
+ls -la .claude/hooks/
 
-# General approach: Check platform documentation
+# Check script path
+cat hooks.json | grep "script"
+
+# Test hook manually
+./hooks/session-start
 ```
 
-### Common Log Patterns
+### Gemini CLI Issues
 
-Look for these patterns in logs:
+#### Manual Activation Required
 
-| Pattern | Meaning |
-|---------|---------|
-| `Skill not found: X` | Trigger pattern not matching any skill |
-| `Context file missing: Y` | Expected file does not exist |
-| `Timeout waiting for agent` | Subagent took too long |
-| `Dependency cycle detected` | Circular task dependencies |
-| `Verification failed` | Test or check did not pass |
+**Symptoms:** Skills don't auto-activate like in Claude Code.
 
-### When to Escalate to Human
+**Solution:** Use explicit `activate_skill` calls.
 
-Escalate to human intervention when:
+```markdown
+# Gemini CLI skill activation
+User: "Use the brainstorm skill"
+AI: Invokes activate_skill("brainstorm")
+```
 
-1. **Repeated failures** after following troubleshooting steps
-2. **Data corruption** in context files (restore from backup)
-3. **Platform-specific issues** requiring vendor support
-4. **Security concerns** (unexpected file modifications)
-5. **Resource exhaustion** (platform quotas exceeded)
+#### Extension Not Loading
 
-Provide the human with:
-- Exact error messages
-- Steps to reproduce
-- Configuration files involved
-- Log output with verbose logging enabled
+**Symptoms:** Extension.json not recognized.
 
----
+**Solutions:**
+- Verify extension.json location in `.gemini/`
+- Check JSON syntax validity
+- Ensure file paths are relative to extension root
+- Verify skill triggers are properly formatted
 
-## Quick Reference: Issue Checklist
+### Cursor Issues
 
-Use this checklist when troubleshooting:
+#### .cursorrules Not Loading
 
-**Skill Issues:**
-- [ ] Trigger patterns match intended phrases
-- [ ] No naming conflicts with other skills
-- [ ] Platform-specific trigger behavior understood
+**Symptoms:** Rules defined in .cursorrules not applied.
 
-**Context Issues:**
-- [ ] Files in correct locations (PROJECT.md, STATE.md in root)
-- [ ] Files have valid markdown format
-- [ ] Information is current, not stale
-- [ ] Session-start hooks configured
+**Solutions:**
+- Verify .cursorrules is in project root
+- Check for syntax errors in file
+- Restart Cursor to reload rules
+- Verify file encoding (UTF-8)
 
-**Subagent Issues:**
-- [ ] Dependencies correctly specified
-- [ ] No circular dependencies
-- [ ] Concurrent agent count within limits
-- [ ] Consider sequential execution for complex tasks
+#### No Hook System
 
-**Verification Issues:**
-- [ ] All dependencies installed
-- [ ] Tests are not flaky
-- [ ] Commands match task definitions
-- [ ] Run manually to diagnose
+**Symptoms:** Need automation but Cursor lacks hooks.
 
-**Performance Issues:**
-- [ ] Only necessary context files loaded
-- [ ] Context files are concise
-- [ ] Subagent count reasonable
-- [ ] Tasks batched appropriately
+**Solutions:**
+- Use pre-commit hooks for git operations
+- Use GitHub Actions for CI/CD automation
+- Use IDE extensions for file-watch automation
+
+### Codex Issues
+
+#### AGENTS.md Not Loading
+
+**Symptoms:** Instructions in AGENTS.md not followed.
+
+**Solutions:**
+- Verify AGENTS.md location in project root
+- Check for markdown syntax errors
+- Ensure file is not too large (may be truncated)
+- Use clear section headers for instructions
+
+#### No Subagent Support
+
+**Symptoms:** Cannot dispatch specialized agents.
+
+**Solutions:**
+- Use sequential execution in single context
+- Combine agent roles into single comprehensive instructions
+- Use explicit step-by-step workflows instead of agent dispatch
 
 ---
 
@@ -507,7 +608,9 @@ Use this checklist when troubleshooting:
 
 - [Context Engineering](../02-core-components/04_context-engineering.md) - Managing context files
 - [Skills and Commands](../02-core-components/01_skills-and-commands.md) - Skill configuration
+- [Agents](../02-core-components/02_agents.md) - Agent dispatching
+- [Hooks](../02-core-components/03_hooks.md) - Hook configuration
 - [Multi-Agent Orchestration](../03-advanced-patterns/02_multi-agent-orchestration.md) - Subagent coordination
 - [Verification Patterns](../03-advanced-patterns/03_verification-patterns.md) - Verification strategies
 - [Platform Adaptation](02_platform-adaptation.md) - Platform-specific details
-- [Glossary](03_glossary.md) - Term definitions
+- [Schema Reference](01_schema-reference.md) - File schemas
