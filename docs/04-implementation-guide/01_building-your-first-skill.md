@@ -769,6 +769,706 @@ Before marking this skill complete, verify:
 
 ---
 
+## YAML Frontmatter in Detail
+
+The YAML frontmatter at the top of a skill file defines metadata that frameworks use to load and execute the skill.
+
+### Complete Frontmatter Schema
+
+```yaml
+---
+# Required Fields
+name: skill-name                    # Unique identifier (kebab-case)
+description: Brief description      # One-line summary shown to users
+triggers:                           # Commands that activate this skill
+  - /skill-name
+  - /alias
+  - "natural language trigger"
+
+# Optional Fields
+dependencies:                       # Other skills/agents required
+  - skill-name
+  - agent-name
+
+allowed-tools:                      # Tools this skill can use
+  - Read
+  - Write
+  - Bash
+
+model: inherit                      # Model to use (inherit, opus, sonnet, haiku)
+
+timeout: 300                         # Max execution time in seconds
+
+requires-confirmation: false        # Ask user before proceeding
+---
+```
+
+### Field Details
+
+#### name (Required)
+
+```yaml
+name: code-review
+```
+
+- Must be unique across all skills
+- Use kebab-case (lowercase, hyphens)
+- Should be descriptive and memorable
+- Convention: verb-noun pattern (`write-plans`, `request-code-review`)
+
+#### description (Required)
+
+```yaml
+description: Review code changes systematically before commit
+```
+
+- One line, under 100 characters
+- Appears in skill listings and help
+- Should start with a verb
+- Describes WHAT the skill does, not HOW
+
+#### triggers (Required)
+
+```yaml
+triggers:
+  - /code-review          # Explicit slash command
+  - /cr                    # Short alias
+  - "review my code"       # Natural language
+  - "check this code"      # Alternative phrasing
+```
+
+- At least one trigger required
+- Slash commands are most reliable
+- Natural language triggers are platform-dependent
+- Keep to 2-4 triggers (don't over-specify)
+
+#### dependencies (Optional)
+
+```yaml
+dependencies:
+  - verification-before-completion   # Skill must be available
+  - code-reviewer                    # Agent must be available
+```
+
+- Lists other skills or agents this skill needs
+- Framework verifies dependencies before execution
+- Fails early if dependencies missing
+
+#### allowed-tools (Optional)
+
+```yaml
+allowed-tools:
+  - Read
+  - Write
+  - Bash
+  - Glob
+  - Grep
+```
+
+- Restricts which tools the skill can use
+- If omitted, inherits platform defaults
+- Use for security-sensitive skills
+- Common tools: Read, Write, Edit, Bash, Glob, Grep
+
+#### model (Optional)
+
+```yaml
+model: opus      # Use most capable model
+model: sonnet    # Use balanced model
+model: haiku     # Use fast/cheap model
+model: inherit   # Use same model as parent (default)
+```
+
+- Controls which AI model handles this skill
+- Use `opus` for complex reasoning tasks
+- Use `haiku` for simple, fast tasks
+- Default is `inherit`
+
+### Real Example from Superpowers
+
+From `superpowers/skills/verification-before-completion/SKILL.md`:
+
+```yaml
+---
+name: verification-before-completion
+description: Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always
+triggers:
+  - "mark complete"
+  - "done"
+  - "finished"
+  - "complete task"
+  - "tests pass"
+  - "fixed"
+dependencies: []
+---
+```
+
+### Real Example from GSD
+
+From `get-shit-done/commands/gsd/plan-phase.md`:
+
+```yaml
+---
+name: gsd:plan-phase
+description: Create detailed phase plan (PLAN.md) with verification loop
+argument-hint: "[phase] [--auto] [--research] [--skip-research] [--gaps] [--skip-verify] [--prd <file>]"
+agent: gsd-planner
+allowed-tools:
+  - Read
+  - Write
+  - Bash
+  - Glob
+  - Grep
+  - Task
+  - WebFetch
+  - mcp__context7__*
+---
+```
+
+Note the additional fields:
+- `argument-hint`: Shows user how to pass arguments
+- `agent`: Specifies which agent handles this command
+
+---
+
+## Writing Effective HARD-GATEs
+
+HARD-GATEs are the enforcement mechanism for workflow phases. Writing them effectively is critical.
+
+### HARD-GATE Anatomy
+
+```markdown
+> HARD-GATE: Do NOT [action] until [condition]
+
+[What happens if condition not met]
+[How to satisfy the condition]
+[What happens after condition is met]
+```
+
+### Effective HARD-GATE Examples
+
+```markdown
+### Verification Phase
+
+Run verification commands:
+
+1. `npm test` - Must exit with code 0
+2. `npm run lint` - Must exit with code 0
+3. `npm run build` - Must complete without errors
+
+> HARD-GATE: Do NOT mark complete until all three commands pass
+
+If any command fails:
+1. Fix the issue
+2. Re-run the failing command
+3. Only proceed when all commands pass
+
+When all pass:
+- Document results in STATE.md
+- Proceed to next phase
+```
+
+### HARD-GATE Patterns from Real Frameworks
+
+From Superpowers `verification-before-completion`:
+
+```markdown
+## The Iron Law
+
+NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
+
+If you haven't run the verification command in this message,
+you cannot claim it passes.
+
+## The Gate Function
+
+BEFORE claiming any status or expressing satisfaction:
+
+1. IDENTIFY: What command proves this claim?
+2. RUN: Execute the FULL command (fresh, complete)
+3. READ: Full output, check exit code, count failures
+4. VERIFY: Does output confirm the claim?
+   - If NO: State actual status with evidence
+   - If YES: State claim WITH evidence
+5. ONLY THEN: Make the claim
+
+Skip any step = lying, not verifying
+```
+
+From Superpowers `systematic-debugging`:
+
+```markdown
+## The Iron Law
+
+NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST
+
+If you haven't completed Phase 1, you cannot propose fixes.
+
+### Phase 1: Root Cause Investigation
+
+BEFORE attempting ANY fix:
+
+1. Read Error Messages Carefully
+2. Reproduce Consistently
+3. Check Recent Changes
+4. Gather Evidence in Multi-Component Systems
+5. Trace Data Flow
+
+> HARD-GATE: Do NOT proceed to Phase 2 until Phase 1 complete
+```
+
+From GSD `gsd-executor` agent:
+
+```markdown
+<deviation_rules>
+**RULE 4: Ask about architectural changes**
+
+**Trigger:** Fix requires significant structural modification
+
+**Examples:** New DB table, major schema changes, new service layer
+
+**Action:** STOP → return checkpoint with: what found, proposed change, why needed
+
+> HARD-GATE: Architectural decisions require human approval
+</deviation_rules>
+```
+
+### HARD-GATE Best Practices
+
+```markdown
+## DO: Be Specific About Conditions
+
+> HARD-GATE: Do NOT proceed until `npm test` shows 0 failures
+
+## DON'T: Be Vague About Conditions
+
+> HARD-GATE: Do NOT proceed until tests pass  # Which tests? What output?
+
+## DO: Explain How to Satisfy
+
+> HARD-GATE: Do NOT commit until code review approved
+>
+> If no reviewer available:
+> 1. Request review in #code-review channel
+> 2. Wait for approval comment
+> 3. Then proceed to commit
+
+## DON'T: Leave User Stuck
+
+> HARD-GATE: Do NOT commit until approved  # How? Who?
+
+## DO: Use in Phases
+
+### Phase 1: Research
+[gather information]
+
+> HARD-GATE: Do NOT start implementation until research complete
+
+### Phase 2: Implementation
+[write code]
+
+> HARD-GATE: Do NOT mark complete until tests pass
+
+### Phase 3: Review
+[code review]
+
+> HARD-GATE: Do NOT merge until approved
+
+## DON'T: Use for Every Step
+
+> HARD-GATE: Do NOT proceed until read file  # Too granular
+```
+
+---
+
+## Creating Process Flow Diagrams
+
+Process flow diagrams visualize skill execution paths, especially branching and HARD-GATEs.
+
+### Basic Flow Diagram Syntax
+
+```markdown
+## Process Flow
+
+```
+[Start]
+   |
+   v
+[Step 1: Gather Context]
+   |
+   v
+[Step 2: Analyze]
+   |
+   v
+[HARD-GATE: Analysis complete?]
+   |
+   +---[No]---> [More analysis needed]
+   |                    |
+   |                    v
+   |            [Return to Step 2]
+   |
+   +---[Yes]---> [Step 3: Document]
+                    |
+                    v
+               [Complete]
+```
+```
+
+### Complex Flow from Superpowers
+
+From `subagent-driven-development`:
+
+```markdown
+## The Process
+
+```
+digraph process {
+    rankdir=TB;
+
+    subgraph cluster_per_task {
+        label="Per Task";
+        "Dispatch implementer subagent" [shape=box];
+        "Implementer asks questions?" [shape=diamond];
+        "Answer questions, provide context" [shape=box];
+        "Implementer implements, tests, commits, self-reviews" [shape=box];
+        "Dispatch spec reviewer subagent" [shape=box];
+        "Spec reviewer confirms code matches spec?" [shape=diamond];
+        "Implementer fixes spec gaps" [shape=box];
+        "Dispatch code quality reviewer subagent" [shape=box];
+        "Code quality reviewer approves?" [shape=diamond];
+        "Implementer fixes quality issues" [shape=box];
+        "Mark task complete" [shape=box];
+    }
+
+    "Read plan, extract all tasks" [shape=box];
+    "More tasks remain?" [shape=diamond];
+    "Dispatch final code reviewer" [shape=box];
+    "Use finishing skill" [shape=box style=filled fillcolor=lightgreen];
+}
+```
+```
+
+### Key Diagram Elements
+
+```markdown
+## Diagram Symbol Guide
+
+[Box] - Action/Step
+   Normal step in the process
+
+[Diamond] - Decision Point
+   Branch in the flow
+
+[Diamond] ? --> Condition check
+
+[Box with rounded corners] - Start/End
+   Beginning or conclusion
+
+[Box with style=filled] - Success State
+   Final completion
+
+Arrows (-->) - Flow Direction
+   Sequence of steps
+
+Labels on arrows - Conditions
+   What triggers the branch
+```
+
+### Flow Diagram Best Practices
+
+1. **Show HARD-GATEs Clearly**
+   - Every HARD-GATE should be a diamond decision point
+   - Label both branches (Yes/No or Pass/Fail)
+
+2. **Show Loop Paths**
+   - When a gate fails, show the return path
+   - Don't create infinite loops without exit conditions
+
+3. **Keep Diagrams Readable**
+   - Maximum 15-20 nodes
+   - Use subgraphs for complex sections
+   - Align parallel flows horizontally
+
+4. **Match Diagram to Instructions**
+   - Every step in diagram should be in instructions
+   - Every instruction step should be in diagram
+
+---
+
+## Complete Worked Example: Verification Skill
+
+Here is a complete, real-world skill example based on Superpowers patterns:
+
+```yaml
+---
+name: systematic-verification
+description: Verify implementation matches specification before completion
+triggers:
+  - /verify
+  - "verify implementation"
+  - "check against spec"
+dependencies: []
+---
+```
+
+```markdown
+# Systematic Verification
+
+## Overview
+
+Verify that implementation matches specification before claiming completion.
+
+**Core principle:** Evidence before claims, always.
+
+## When to Use
+
+Use when:
+- Completing a feature implementation
+- Before merging code
+- After fixing a bug
+- Before marking a task complete
+
+## Instructions
+
+### Phase 1: Specification Review
+
+1. **Identify the specification**
+   - Find the spec document, task description, or requirements
+   - Read the complete specification
+   - List all requirements
+
+2. **Extract requirements checklist**
+   ```markdown
+   Requirements from SPEC.md:
+   - [ ] Requirement 1
+   - [ ] Requirement 2
+   - [ ] Requirement 3
+   ```
+
+3. **Create verification checklist**
+   - Each requirement becomes a verification item
+   - Define what "done" looks like for each
+
+> HARD-GATE: Do NOT proceed to implementation review until requirements checklist is complete
+
+### Phase 2: Implementation Verification
+
+1. **Read implementation files**
+   - Open all modified/created files
+   - Read each file completely
+   - Note any areas of concern
+
+2. **Check each requirement**
+   - For each requirement in checklist:
+     - Find implementation code
+     - Verify it addresses the requirement
+     - Mark checklist item complete or note gap
+
+3. **Check for extra implementation**
+   - Any code not tied to requirements?
+   - Is it necessary or scope creep?
+   - Document extras
+
+> HARD-GATE: Do NOT proceed until all requirements are verified
+
+### Phase 3: Quality Gates
+
+1. **Run automated tests**
+   ```bash
+   npm test
+   ```
+   - Exit code must be 0
+   - All tests must pass
+
+2. **Run lint check**
+   ```bash
+   npm run lint
+   ```
+   - Exit code must be 0
+
+3. **Run build**
+   ```bash
+   npm run build
+   ```
+   - Must complete without errors
+
+> HARD-GATE: Do NOT proceed until all automated checks pass
+
+### Phase 4: Gap Resolution
+
+If gaps found:
+
+1. **Missing requirements**
+   - Document what's missing
+   - Implement missing functionality
+   - Return to Phase 2
+
+2. **Extra implementation**
+   - Evaluate if necessary
+   - Remove if scope creep
+   - Document if intentional
+
+3. **Test failures**
+   - Fix failing tests
+   - Return to Phase 3
+
+## Checklist
+
+- [ ] Specification document identified and read
+- [ ] Requirements checklist created
+- [ ] Each requirement verified against implementation
+- [ ] No missing requirements
+- [ ] No extra implementation (or documented)
+- [ ] All tests pass
+- [ ] Lint passes
+- [ ] Build succeeds
+- [ ] HARD-GATE: All phases complete
+
+## Process Flow
+
+```
+[Start: User invokes /verify]
+        |
+        v
+[Phase 1: Specification Review]
+        |
+        v
+[Requirements checklist created?]
+   |---[No]---> [Create checklist]
+   |                  |
+   |                  v
+   |            [Return to Phase 1]
+   |
+   +---[Yes]---> [Phase 2: Implementation Verification]
+                    |
+                    v
+               [All requirements verified?]
+                    |
+                    +---[No]---> [Document gaps]
+                    |                  |
+                    |                  v
+                    |            [Return to Phase 2]
+                    |
+                    +---[Yes]---> [Phase 3: Quality Gates]
+                                     |
+                                     v
+                                [All checks pass?]
+                                     |
+                                     +---[No]---> [Fix issues]
+                                     |                  |
+                                     |                  v
+                                     |            [Return to Phase 3]
+                                     |
+                                     +---[Yes]---> [Phase 4: Gap Resolution]
+                                                      |
+                                                      v
+                                                 [Gaps found?]
+                                                      |
+                                                      +---[Yes]---> [Resolve gaps]
+                                                      |                   |
+                                                      |                   v
+                                                      |             [Return to Phase 2]
+                                                      |
+                                                      +---[No]---> [Complete]
+```
+
+## On Failure
+
+If verification cannot pass:
+
+1. Document all gaps in STATE.md
+2. List specific blockers
+3. Provide recommendations
+4. Do NOT mark complete
+```
+
+---
+
+## Testing Your Skills
+
+After creating your skill, test it thoroughly.
+
+### Testing Phases
+
+```markdown
+## Testing Phases
+
+### Phase 1: Syntax Validation
+- Frontmatter parses correctly
+- YAML is valid
+- No syntax errors
+
+### Phase 2: Trigger Activation
+- Skill activates on specified triggers
+- Does not activate on similar but different input
+- Works with all defined trigger variations
+
+### Phase 3: Instruction Execution
+- Each step executes in order
+- Steps complete without error
+- HARD-GATEs block correctly
+
+### Phase 4: Checklist Verification
+- All checklist items are verifiable
+- Checklist items execute in order
+- HARD-GATE in checklist stops execution
+
+### Phase 5: Error Handling
+- Skill handles missing input gracefully
+- Skill handles invalid input gracefully
+- Skill recovers from errors appropriately
+```
+
+### Test Cases Template
+
+```markdown
+## Test Cases for [Skill Name]
+
+### Test 1: Normal Execution
+**Input:** [standard input]
+**Expected:** [expected output/behavior]
+**Verification:** [how to verify]
+
+### Test 2: HARD-GATE Blocking
+**Input:** [input that fails HARD-GATE]
+**Expected:** Execution stops at HARD-GATE
+**Verification:** Skill does not proceed past gate
+
+### Test 3: Missing Context
+**Input:** [input without required context]
+**Expected:** Skill requests missing context
+**Verification:** Appropriate error message
+
+### Test 4: Edge Case
+**Input:** [edge case input]
+**Expected:** [expected handling]
+**Verification:** [how to verify]
+
+### Test 5: Error Recovery
+**Input:** [input that causes error]
+**Expected:** Error handled gracefully
+**Verification:** Skill continues or exits cleanly
+```
+
+### Testing Checklist
+
+```markdown
+## Skill Testing Checklist
+
+- [ ] Skill file is valid YAML/markdown
+- [ ] Frontmatter parses without errors
+- [ ] All triggers activate the skill
+- [ ] Instructions execute in correct order
+- [ ] HARD-GATEs block execution correctly
+- [ ] Checklist items are all verifiable
+- [ ] Skill handles missing input
+- [ ] Skill handles invalid input
+- [ ] Skill handles edge cases
+- [ ] Skill completes successfully when all conditions met
+```
+
+---
+
 ## Next Steps
 
 Now that you have created your first skill, you can:
