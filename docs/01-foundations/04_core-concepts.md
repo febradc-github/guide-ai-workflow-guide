@@ -436,8 +436,6 @@ All terms in this document are defined in the [Glossary](../05-reference/03_glos
 - **Verification Layer** - Checkpoint for validating work
 - **Subagent** - Agent dispatched by another agent
 - **State Management** - Preserving decisions across sessions
-- **Skill Activation** - How AI platforms discover and load skills based on context
-- **CSO (Claude Search Optimization)** - Writing descriptions for optimal skill discovery
 - **Skill Activation** - How AI platforms discover and load appropriate skills
 - **CSO** - Claude Search Optimization; writing descriptions for skill discovery
 
