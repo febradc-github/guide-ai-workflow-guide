@@ -313,9 +313,103 @@ Session 2: Read STATE.md, continue exactly where stopped
 
 ---
 
-## Summary: The Six Concepts
+## 7. Skill Activation and Discovery
 
-These six concepts form the foundation of all AI workflow frameworks:
+**Skill activation** is how AI assistants find and apply the right skills based on context and user requests. Understanding this process helps you design skills that are discovered and triggered correctly.
+
+### How Skills Trigger
+
+Skills activate through several mechanisms:
+
+| Trigger Type | Mechanism | Example |
+|--------------|-----------|---------|
+| **Explicit invocation** | User types command directly | `/plan`, `/brainstorm`, `/tdd` |
+| **Description matching** | AI matches skill description to task | "implement a feature" triggers execution skill |
+| **Context detection** | AI recognizes situation from context | Error messages trigger debugging skill |
+| **Skill chaining** | One skill calls another | Planning skill calls execution skill |
+
+### Description Matching (CSO Patterns)
+
+**Claude Search Optimization (CSO)** is the practice of writing skill descriptions so the AI can find and apply them correctly. The description is critical because it's the primary way the AI decides which skill to use.
+
+**The Critical Rule: Description = When to Use, NOT What It Does**
+
+```
+# BAD: Summarizes workflow - AI may follow this instead of reading full skill
+description: Use when executing plans - dispatches subagent per task with code review
+
+# GOOD: Just triggering conditions, no workflow summary
+description: Use when executing implementation plans with independent tasks
+```
+
+**Why this matters:** When descriptions summarize workflow, the AI may follow the abbreviated version instead of reading the full skill content. This leads to incomplete execution.
+
+### Effective Description Patterns
+
+```yaml
+# Pattern 1: Triggering conditions
+description: Use when implementing any feature or bugfix, before writing implementation code
+
+# Pattern 2: Problem symptoms
+description: Use when tests have race conditions, timing dependencies, or pass/fail inconsistently
+
+# Pattern 3: Technology-specific triggers
+description: Use when using React Router and handling authentication redirects
+
+# Pattern 4: Contextual triggers
+description: Use when a major project step has been completed and needs review
+```
+
+### What to Include in Descriptions
+
+| Include | Avoid |
+|---------|-------|
+| Triggering conditions ("when...") | Workflow steps ("first do this, then...") |
+| Specific symptoms ("tests flaky", "race condition") | Vague triggers ("for async") |
+| Technology names when skill is tech-specific | Technology names for general skills |
+| Problem descriptions, not solution summaries | Process flow descriptions |
+
+### Skill Priority When Multiple Apply
+
+When multiple skills could apply, the AI uses several factors to choose:
+
+| Factor | How It Works |
+|--------|--------------|
+| **Description match quality** | How well the description matches the current task |
+| **Specificity** | More specific skills trump general ones |
+| **Keyword presence** | Error messages, symptoms, tool names in context |
+| **Explicit reference** | Skills explicitly referenced take priority |
+
+**Design Implications:**
+
+1. **Be specific in descriptions** - Vague skills get skipped in favor of specific ones
+2. **Use symptom keywords** - Include error messages, conditions, and symptoms
+3. **Consider overlap** - If two skills overlap, one should be more specific
+4. **Use technology explicitly** - When skill is tech-specific, say so in the description
+
+### Real-World Example from Superpowers
+
+```yaml
+# From superpowers/skills/executing-plans/SKILL.md
+---
+name: executing-plans
+description: Use when you have a written implementation plan to execute in a separate session with review checkpoints
+---
+```
+
+This description:
+- Uses "Use when..." pattern
+- Specifies triggering condition (having a written plan)
+- Implies context (separate session with checkpoints)
+- Doesn't summarize the workflow steps
+
+**Deep Dive:** See [Skills and Commands](../02-core-components/01_skills-and-commands.md) for detailed skill design patterns and CSO optimization techniques.
+
+---
+
+## Summary: The Seven Concepts
+
+These seven concepts form the foundation of all AI workflow frameworks:
 
 | Concept | What It Solves | Key Practice |
 |---------|----------------|--------------|
@@ -325,6 +419,7 @@ These six concepts form the foundation of all AI workflow frameworks:
 | **Verification Layers** | Unverified work claims | Evidence before assertions |
 | **Subagent Orchestration** | Context window pollution | Fresh contexts for tasks |
 | **State Management** | Cannot resume work | Structured state files |
+| **Skill Activation** | Wrong skills applied to tasks | Description matching (CSO) |
 
 Understanding these concepts makes everything else in framework development logical and predictable.
 
@@ -341,6 +436,10 @@ All terms in this document are defined in the [Glossary](../05-reference/03_glos
 - **Verification Layer** - Checkpoint for validating work
 - **Subagent** - Agent dispatched by another agent
 - **State Management** - Preserving decisions across sessions
+- **Skill Activation** - How AI platforms discover and load skills based on context
+- **CSO (Claude Search Optimization)** - Writing descriptions for optimal skill discovery
+- **Skill Activation** - How AI platforms discover and load appropriate skills
+- **CSO** - Claude Search Optimization; writing descriptions for skill discovery
 
 ---
 
