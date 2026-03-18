@@ -747,7 +747,7 @@ Skills are the heart of an AI workflow framework. They transform unpredictable A
 
 ## Key Terms
 
-All terms in this document are defined in the [Glossary](../05-reference/glossary.md):
+All terms in this document are defined in the [Glossary](../05-reference/03_glossary.md):
 
 - **Skill** - A reusable workflow definition with structured instructions and verification
 - **Command** - A user-triggered entry point into a workflow
@@ -758,12 +758,12 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 
 ---
 
-**Previous:** [Anatomy of a Framework](../01-foundations/anatomy-of-a-framework.md)
+**Previous:** [Anatomy of a Framework](../01-foundations/05_anatomy-of-a-framework.md)
 
-**Next:** [Agents](agents.md) - Specialized personas for specific tasks
+**Next:** [Agents](02_agents.md) - Specialized personas for specific tasks
 
 **See Also:**
-- [Platform Adaptation](../05-reference/platform-adaptation.md) - Detailed platform-specific implementation
-- [Agents](agents.md) - When to use agents vs. skills
-- [Building Your First Skill](../04-implementation-guide/building-your-first-skill.md) - Hands-on guide
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Platform Adaptation](../05-reference/02_platform-adaptation.md) - Detailed platform-specific implementation
+- [Agents](02_agents.md) - When to use agents vs. skills
+- [Building Your First Skill](../04-implementation-guide/01_building-your-first-skill.md) - Hands-on guide
+- [Glossary](../05-reference/03_glossary.md) - Term definitions

@@ -1,12 +1,12 @@
 # Core Concepts
 
-This document establishes the fundamental mental models and vocabulary for understanding AI workflow frameworks. All terms defined here appear in the [Glossary](../05-reference/glossary.md) for quick reference.
+This document establishes the fundamental mental models and vocabulary for understanding AI workflow frameworks. All terms defined here appear in the [Glossary](../05-reference/03_glossary.md) for quick reference.
 
 ## Prerequisites
 
 Before reading this document, you should understand:
-- [What an AI Workflow Framework is](what-is-ai-workflow-framework.md)
-- [Why you need one](why-you-need-one.md)
+- [What an AI Workflow Framework is](02_what-is-ai-workflow-framework.md)
+- [Why you need one](03_why-you-need-one.md)
 
 ---
 
@@ -55,7 +55,7 @@ These files ensure the AI always has essential context, even in new sessions.
 
 Both are valuable, but context engineering scales to complex, long-running projects where prompt engineering alone falls short.
 
-**Deep Dive:** See [Context Engineering](../02-core-components/context-engineering.md) for detailed implementation guidance.
+**Deep Dive:** See [Context Engineering](../02-core-components/04_context-engineering.md) for detailed implementation guidance.
 
 ---
 
@@ -113,7 +113,7 @@ Result: Correct features, consistent architecture
 | Quality | Inconsistent | Predictable |
 | Recovery | Start over | Resume from last phase |
 
-**Deep Dive:** See [Skills and Commands](../02-core-components/skills-and-commands.md) for how to implement phased workflows.
+**Deep Dive:** See [Skills and Commands](../02-core-components/01_skills-and-commands.md) for how to implement phased workflows.
 
 ---
 
@@ -209,7 +209,7 @@ This philosophy means:
 | Refactor | "Nothing broke" | All tests pass, coverage maintained |
 | Release | "Should be fine" | All checks pass, changelog updated |
 
-**Deep Dive:** See [Verification Patterns](../03-advanced-patterns/verification-patterns.md) for advanced verification strategies.
+**Deep Dive:** See [Verification Patterns](../03-advanced-patterns/03_verification-patterns.md) for advanced verification strategies.
 
 ---
 
@@ -258,7 +258,7 @@ Use subagents when:
 - Task is independent and can run in parallel
 - Quality review is needed before proceeding
 
-**Deep Dive:** See [Multi-Agent Orchestration](../03-advanced-patterns/multi-agent-orchestration.md) for advanced patterns.
+**Deep Dive:** See [Multi-Agent Orchestration](../03-advanced-patterns/02_multi-agent-orchestration.md) for advanced patterns.
 
 ---
 
@@ -332,7 +332,7 @@ Understanding these concepts makes everything else in framework development logi
 
 ## Key Terms
 
-All terms in this document are defined in the [Glossary](../05-reference/glossary.md):
+All terms in this document are defined in the [Glossary](../05-reference/03_glossary.md):
 
 - **Context Engineering** - Managing what the AI knows across sessions
 - **Context Window** - The AI's working memory with token limits
@@ -344,9 +344,9 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 
 ---
 
-**Next:** [Anatomy of a Framework](anatomy-of-a-framework.md) - Visual overview of how components interact
+**Next:** [Anatomy of a Framework](05_anatomy-of-a-framework.md) - Visual overview of how components interact
 
 **See Also:**
-- [Skills and Commands](../02-core-components/skills-and-commands.md) - Deep dive on workflow definitions
-- [Context Engineering](../02-core-components/context-engineering.md) - Deep dive on context files
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Skills and Commands](../02-core-components/01_skills-and-commands.md) - Deep dive on workflow definitions
+- [Context Engineering](../02-core-components/04_context-engineering.md) - Deep dive on context files
+- [Glossary](../05-reference/03_glossary.md) - Term definitions

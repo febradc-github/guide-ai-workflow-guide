@@ -91,7 +91,7 @@ Different AI platforms handle skill triggers differently.
 | Gemini CLI | Uses `activate_skill` tool, pattern matching |
 | Cursor | Configuration-based trigger detection |
 
-**Solution:** Test triggers on your target platform and adjust accordingly. See [Platform Adaptation](platform-adaptation.md) for platform-specific details.
+**Solution:** Test triggers on your target platform and adjust accordingly. See [Platform Adaptation](02_platform-adaptation.md) for platform-specific details.
 
 #### Debugging Trigger Issues
 
@@ -505,9 +505,9 @@ Use this checklist when troubleshooting:
 
 ## See Also
 
-- [Context Engineering](../02-core-components/context-engineering.md) - Managing context files
-- [Skills and Commands](../02-core-components/skills-and-commands.md) - Skill configuration
-- [Multi-Agent Orchestration](../03-advanced-patterns/multi-agent-orchestration.md) - Subagent coordination
-- [Verification Patterns](../03-advanced-patterns/verification-patterns.md) - Verification strategies
-- [Platform Adaptation](platform-adaptation.md) - Platform-specific details
-- [Glossary](glossary.md) - Term definitions
+- [Context Engineering](../02-core-components/04_context-engineering.md) - Managing context files
+- [Skills and Commands](../02-core-components/01_skills-and-commands.md) - Skill configuration
+- [Multi-Agent Orchestration](../03-advanced-patterns/02_multi-agent-orchestration.md) - Subagent coordination
+- [Verification Patterns](../03-advanced-patterns/03_verification-patterns.md) - Verification strategies
+- [Platform Adaptation](02_platform-adaptation.md) - Platform-specific details
+- [Glossary](03_glossary.md) - Term definitions

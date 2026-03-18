@@ -411,7 +411,7 @@ When review agent approves:
 3. Proceed to implementation
 ```
 
-**For a complete explanation of review agents**, see [Multi-Agent Orchestration](multi-agent-orchestration.md).
+**For a complete explanation of review agents**, see [Multi-Agent Orchestration](02_multi-agent-orchestration.md).
 
 ---
 
@@ -577,13 +577,13 @@ These patterns combine to create a framework where quality is verified, not assu
 
 ## See Also
 
-- [Testing Frameworks](testing-frameworks.md) - TDD patterns and test philosophy
-- [Troubleshooting](../05-reference/troubleshooting.md) - Verification failure diagnosis
-- [Skills and Commands](../02-core-components/skills-and-commands.md) - HARD-GATE pattern
-- [Multi-Agent Orchestration](multi-agent-orchestration.md) - Debug and review agent dispatch
+- [Testing Frameworks](01_testing-frameworks.md) - TDD patterns and test philosophy
+- [Troubleshooting](../05-reference/04_troubleshooting.md) - Verification failure diagnosis
+- [Skills and Commands](../02-core-components/01_skills-and-commands.md) - HARD-GATE pattern
+- [Multi-Agent Orchestration](02_multi-agent-orchestration.md) - Debug and review agent dispatch
 
 ---
 
-**Previous:** [Testing Frameworks](testing-frameworks.md)
+**Previous:** [Testing Frameworks](01_testing-frameworks.md)
 
-**Next:** [Integration Patterns](integration-patterns.md)
+**Next:** [Integration Patterns](04_integration-patterns.md)

@@ -127,11 +127,11 @@ This guide is designed for beginners. You do **not** need:
 If you're new to AI workflow frameworks, read documents in this order:
 
 1. **Prerequisites** (this document) - Ensure you're ready to start
-2. [What is an AI Workflow Framework?](what-is-ai-workflow-framework.md) - Understand the fundamentals
-3. [Why You Need One](why-you-need-one.md) - Learn the benefits
-4. [Core Concepts](core-concepts.md) - Build your mental model
-5. [Anatomy of a Framework](anatomy-of-a-framework.md) - See how components fit together
-6. Continue to [Core Components](../02-core-components/skills-and-commands.md) - Learn the building blocks
+2. [What is an AI Workflow Framework?](02_what-is-ai-workflow-framework.md) - Understand the fundamentals
+3. [Why You Need One](03_why-you-need-one.md) - Learn the benefits
+4. [Core Concepts](04_core-concepts.md) - Build your mental model
+5. [Anatomy of a Framework](05_anatomy-of-a-framework.md) - See how components fit together
+6. Continue to [Core Components](../02-core-components/01_skills-and-commands.md) - Learn the building blocks
 
 ### For Experienced Users
 
@@ -139,12 +139,12 @@ If you have some framework experience, jump to relevant sections:
 
 | Goal | Start Here |
 |------|------------|
-| Build your first skill | [Building Your First Skill](../04-implementation-guide/building-your-first-skill.md) |
-| Create custom agents | [Designing Agents](../04-implementation-guide/designing-agents.md) |
-| Implement hooks | [Implementing Hooks](../04-implementation-guide/implementing-hooks.md) |
-| Platform-specific setup | [Platform Adaptation](../05-reference/platform-adaptation.md) |
-| Look up a term | [Glossary](../05-reference/glossary.md) |
-| Troubleshoot issues | [Troubleshooting](../05-reference/troubleshooting.md) |
+| Build your first skill | [Building Your First Skill](../04-implementation-guide/01_building-your-first-skill.md) |
+| Create custom agents | [Designing Agents](../04-implementation-guide/03_designing-agents.md) |
+| Implement hooks | [Implementing Hooks](../04-implementation-guide/04_implementing-hooks.md) |
+| Platform-specific setup | [Platform Adaptation](../05-reference/02_platform-adaptation.md) |
+| Look up a term | [Glossary](../05-reference/03_glossary.md) |
+| Troubleshoot issues | [Troubleshooting](../05-reference/04_troubleshooting.md) |
 
 ### Cross-Reference Conventions
 
@@ -152,25 +152,25 @@ Throughout this documentation, you will encounter:
 
 | Convention | Meaning |
 |------------|---------|
-| **Bold text** | Important concepts or definitions; often linked to the [Glossary](../05-reference/glossary.md) |
+| **Bold text** | Important concepts or definitions; often linked to the [Glossary](../05-reference/03_glossary.md) |
 | `Inline code` | Commands, file names, or code snippets |
 | [Link text](file.md) | Related topics for deeper understanding |
 | > Callout boxes | Important notes, warnings, or tips |
 
-Technical terms are defined at first use and collected in the [Glossary](../05-reference/glossary.md) for quick reference.
+Technical terms are defined at first use and collected in the [Glossary](../05-reference/03_glossary.md) for quick reference.
 
 ---
 
 ## Next Steps
 
-Once you've verified your setup, continue to [What is an AI Workflow Framework?](what-is-ai-workflow-framework.md) to understand what you'll be building.
+Once you've verified your setup, continue to [What is an AI Workflow Framework?](02_what-is-ai-workflow-framework.md) to understand what you'll be building.
 
-For platform-specific setup instructions, see [Platform Adaptation](../05-reference/platform-adaptation.md).
+For platform-specific setup instructions, see [Platform Adaptation](../05-reference/02_platform-adaptation.md).
 
 ---
 
 ## See Also
 
-- [Platform Adaptation](../05-reference/platform-adaptation.md) - Detailed setup for each AI platform
-- [Glossary](../05-reference/glossary.md) - Term definitions
-- [Troubleshooting](../05-reference/troubleshooting.md) - Common setup issues and solutions
+- [Platform Adaptation](../05-reference/02_platform-adaptation.md) - Detailed setup for each AI platform
+- [Glossary](../05-reference/03_glossary.md) - Term definitions
+- [Troubleshooting](../05-reference/04_troubleshooting.md) - Common setup issues and solutions

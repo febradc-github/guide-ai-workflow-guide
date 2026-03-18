@@ -1223,9 +1223,9 @@ Verification should include both criteria and commands:
 
 ## See Also
 
-- [Skills and Commands](../02-core-components/skills-and-commands.md) - Deep dive into workflows
-- [Agents](../02-core-components/agents.md) - Specialized personas
-- [Hooks](../02-core-components/hooks.md) - Lifecycle event handlers
-- [Context Engineering](../02-core-components/context-engineering.md) - State management patterns
-- [Glossary](glossary.md) - Term definitions
-- [Platform Adaptation](platform-adaptation.md) - Platform-specific implementations
+- [Skills and Commands](../02-core-components/01_skills-and-commands.md) - Deep dive into workflows
+- [Agents](../02-core-components/02_agents.md) - Specialized personas
+- [Hooks](../02-core-components/03_hooks.md) - Lifecycle event handlers
+- [Context Engineering](../02-core-components/04_context-engineering.md) - State management patterns
+- [Glossary](03_glossary.md) - Term definitions
+- [Platform Adaptation](02_platform-adaptation.md) - Platform-specific implementations

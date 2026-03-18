@@ -56,7 +56,7 @@ The AI's working memory with inherent token limits. A context window typically h
 
 YAML or JSON metadata positioned at the top of a skill file that defines its properties. Frontmatter includes fields such as `name`, `description`, `triggers`, and `dependencies`. This metadata enables the framework to identify when and how to invoke the skill.
 
-**See also:** [Schema Reference](schema-reference.md) - Complete frontmatter specification
+**See also:** [Schema Reference](01_schema-reference.md) - Complete frontmatter specification
 
 ---
 
@@ -64,7 +64,7 @@ YAML or JSON metadata positioned at the top of a skill file that defines its pro
 
 A mandatory checkpoint in a workflow that cannot be bypassed. When a workflow encounters a HARD-GATE, execution literally stops if the gate conditions are not met. HARD-GATES enforce critical quality standards and prevent premature progression, such as implementing code before design approval.
 
-**See also:** [Core Concepts](../01-foundations/core-concepts.md) - HARD-GATE pattern explanation
+**See also:** [Core Concepts](../01-foundations/04_core-concepts.md) - HARD-GATE pattern explanation
 
 ---
 

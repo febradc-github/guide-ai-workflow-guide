@@ -203,9 +203,9 @@ Frameworks are an investment. They add structure overhead but pay dividends in c
 
 ---
 
-**Prerequisites:** [What is an AI Workflow Framework?](what-is-ai-workflow-framework.md)
+**Prerequisites:** [What is an AI Workflow Framework?](02_what-is-ai-workflow-framework.md)
 
-**Next:** [Core Concepts](core-concepts.md)
+**Next:** [Core Concepts](04_core-concepts.md)
 
 **See Also:**
-- [Anatomy of a Framework](anatomy-of-a-framework.md) - Components that solve these problems
+- [Anatomy of a Framework](05_anatomy-of-a-framework.md) - Components that solve these problems

@@ -474,11 +474,11 @@ The framework enforces these patterns through HARD-GATEs that prevent shortcuts.
 
 ## See Also
 
-- [Testing Your Framework](../04-implementation-guide/testing-your-framework.md) - Hands-on guide to testing framework components
-- [Verification Patterns](verification-patterns.md) - Deep dive into verification philosophy
-- [Skills and Commands](../02-core-components/skills-and-commands.md) - How to define verification in skills
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Testing Your Framework](../04-implementation-guide/05_testing-your-framework.md) - Hands-on guide to testing framework components
+- [Verification Patterns](03_verification-patterns.md) - Deep dive into verification philosophy
+- [Skills and Commands](../02-core-components/01_skills-and-commands.md) - How to define verification in skills
+- [Glossary](../05-reference/03_glossary.md) - Term definitions
 
 ---
 
-**Next:** [Multi-Agent Orchestration](multi-agent-orchestration.md) - Advanced patterns for coordinating multiple agents
+**Next:** [Multi-Agent Orchestration](02_multi-agent-orchestration.md) - Advanced patterns for coordinating multiple agents

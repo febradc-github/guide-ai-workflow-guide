@@ -5,7 +5,7 @@ This document explains agents - specialized personas that bring focused expertis
 ## Prerequisites
 
 Before reading this section, you should understand:
-- [Skills and Commands](skills-and-commands.md) - Workflow definitions and entry points
+- [Skills and Commands](01_skills-and-commands.md) - Workflow definitions and entry points
 
 ---
 
@@ -413,7 +413,7 @@ Agents complement skills by bringing specialized perspectives to defined workflo
 
 ## Key Terms
 
-All terms in this document are defined in the [Glossary](../05-reference/glossary.md):
+All terms in this document are defined in the [Glossary](../05-reference/03_glossary.md):
 
 - **Agent** - A specialized persona for specific tasks
 - **Subagent** - An agent dispatched by another agent
@@ -422,11 +422,11 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 
 ---
 
-**Previous:** [Skills and Commands](skills-and-commands.md) - Workflow definitions and entry points
+**Previous:** [Skills and Commands](01_skills-and-commands.md) - Workflow definitions and entry points
 
-**Next:** [Hooks](hooks.md) - Lifecycle event handlers
+**Next:** [Hooks](03_hooks.md) - Lifecycle event handlers
 
 **See Also:**
-- [Multi-Agent Orchestration](../03-advanced-patterns/multi-agent-orchestration.md) - Advanced agent patterns and coordination
-- [Designing Agents](../04-implementation-guide/designing-agents.md) - How to create specialized agents
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Multi-Agent Orchestration](../03-advanced-patterns/02_multi-agent-orchestration.md) - Advanced agent patterns and coordination
+- [Designing Agents](../04-implementation-guide/03_designing-agents.md) - How to create specialized agents
+- [Glossary](../05-reference/03_glossary.md) - Term definitions

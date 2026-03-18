@@ -5,7 +5,7 @@ This guide explains how to create user-triggered commands for your AI workflow f
 ## Prerequisites
 
 Before reading this document, you should understand:
-- [Building Your First Skill](building-your-first-skill.md) - Skill creation fundamentals
+- [Building Your First Skill](01_building-your-first-skill.md) - Skill creation fundamentals
 
 ---
 
@@ -654,12 +654,12 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 
 ## See Also
 
-- [Building Your First Skill](building-your-first-skill.md) - Skill creation fundamentals
-- [Schema Reference](../05-reference/schema-reference.md) - Command schema specification
-- [Skills and Commands](../02-core-components/skills-and-commands.md) - Deep dive on skills and commands
-- [Context Engineering](../02-core-components/context-engineering.md) - Understanding context files
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Building Your First Skill](01_building-your-first-skill.md) - Skill creation fundamentals
+- [Schema Reference](../05-reference/01_schema-reference.md) - Command schema specification
+- [Skills and Commands](../02-core-components/01_skills-and-commands.md) - Deep dive on skills and commands
+- [Context Engineering](../02-core-components/04_context-engineering.md) - Understanding context files
+- [Glossary](../05-reference/03_glossary.md) - Term definitions
 
 ---
 
-**Next:** [Designing Agents](designing-agents.md) - Creating specialized task handlers
+**Next:** [Designing Agents](03_designing-agents.md) - Creating specialized task handlers

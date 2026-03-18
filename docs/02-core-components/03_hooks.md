@@ -556,9 +556,9 @@ When used appropriately, hooks reduce manual effort and enforce consistency. Whe
 
 ## See Also
 
-- [Platform Adaptation](../05-reference/platform-adaptation.md) - Platform-specific hook configuration
-- [Integration Patterns](../03-advanced-patterns/integration-patterns.md) - Using hooks with external tools
-- [Schema Reference](../05-reference/schema-reference.md) - Hook configuration schema
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Platform Adaptation](../05-reference/02_platform-adaptation.md) - Platform-specific hook configuration
+- [Integration Patterns](../03-advanced-patterns/04_integration-patterns.md) - Using hooks with external tools
+- [Schema Reference](../05-reference/01_schema-reference.md) - Hook configuration schema
+- [Glossary](../05-reference/03_glossary.md) - Term definitions
 
-**Next:** [Context Engineering](context-engineering.md) - Managing what the AI knows across sessions
+**Next:** [Context Engineering](04_context-engineering.md) - Managing what the AI knows across sessions

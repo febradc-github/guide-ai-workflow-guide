@@ -522,9 +522,9 @@ Integration patterns connect AI workflow frameworks to your existing development
 
 ## See Also
 
-- [Hooks](../02-core-components/hooks.md) - Hook basics and configuration
-- [Platform Adaptation](../05-reference/platform-adaptation.md) - Detailed platform implementation guides
-- [Skills and Commands](../02-core-components/skills-and-commands.md) - Workflow definitions
-- [Troubleshooting](../05-reference/troubleshooting.md) - Common integration issues
+- [Hooks](../02-core-components/03_hooks.md) - Hook basics and configuration
+- [Platform Adaptation](../05-reference/02_platform-adaptation.md) - Detailed platform implementation guides
+- [Skills and Commands](../02-core-components/01_skills-and-commands.md) - Workflow definitions
+- [Troubleshooting](../05-reference/04_troubleshooting.md) - Common integration issues
 
-**Next:** [Verification Patterns](verification-patterns.md) - Evidence-based verification philosophies
+**Next:** [Verification Patterns](03_verification-patterns.md) - Evidence-based verification philosophies

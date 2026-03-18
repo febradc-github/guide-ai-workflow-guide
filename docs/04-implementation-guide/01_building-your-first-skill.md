@@ -773,17 +773,17 @@ Before marking this skill complete, verify:
 
 Now that you have created your first skill, you can:
 
-- **[Create Commands](creating-commands.md)** - Build user entry points that invoke your skills
-- **[Design Agents](designing-agents.md)** - Create specialized personas for specific tasks
-- **[Implement Hooks](implementing-hooks.md)** - Add lifecycle event handlers
-- **[Review Schema Reference](../05-reference/schema-reference.md)** - Deep dive into skill schemas
+- **[Create Commands](02_creating-commands.md)** - Build user entry points that invoke your skills
+- **[Design Agents](03_designing-agents.md)** - Create specialized personas for specific tasks
+- **[Implement Hooks](04_implementing-hooks.md)** - Add lifecycle event handlers
+- **[Review Schema Reference](../05-reference/01_schema-reference.md)** - Deep dive into skill schemas
 
 ---
 
 ## See Also
 
-- [Skills and Commands](../02-core-components/skills-and-commands.md) - Detailed skill and command documentation
-- [Schema Reference](../05-reference/schema-reference.md) - Complete skill schema reference
-- [Creating Commands](creating-commands.md) - How to create user entry points
-- [Platform Adaptation](../05-reference/platform-adaptation.md) - Platform-specific implementation details
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Skills and Commands](../02-core-components/01_skills-and-commands.md) - Detailed skill and command documentation
+- [Schema Reference](../05-reference/01_schema-reference.md) - Complete skill schema reference
+- [Creating Commands](02_creating-commands.md) - How to create user entry points
+- [Platform Adaptation](../05-reference/02_platform-adaptation.md) - Platform-specific implementation details
+- [Glossary](../05-reference/03_glossary.md) - Term definitions

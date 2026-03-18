@@ -677,11 +677,11 @@ Implementing hooks requires:
 
 ## See Also
 
-- [Schema Reference](../05-reference/schema-reference.md) - Hook configuration schema
-- [Integration Patterns](../03-advanced-patterns/integration-patterns.md) - Using hooks with external tools
-- [Platform Adaptation](../05-reference/platform-adaptation.md) - Platform-specific hook setup
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Schema Reference](../05-reference/01_schema-reference.md) - Hook configuration schema
+- [Integration Patterns](../03-advanced-patterns/04_integration-patterns.md) - Using hooks with external tools
+- [Platform Adaptation](../05-reference/02_platform-adaptation.md) - Platform-specific hook setup
+- [Glossary](../05-reference/03_glossary.md) - Term definitions
 
-**Previous:** [Testing Your Framework](testing-your-framework.md)
+**Previous:** [Testing Your Framework](05_testing-your-framework.md)
 
-**Next:** [Platform Adaptation](../05-reference/platform-adaptation.md)
+**Next:** [Platform Adaptation](../05-reference/02_platform-adaptation.md)

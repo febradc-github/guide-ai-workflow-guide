@@ -1,12 +1,12 @@
 # Testing Your Framework
 
-This document covers **how to test your framework**. For testing philosophy and patterns, see [Testing Frameworks](../03-advanced-patterns/testing-frameworks.md) in advanced patterns.
+This document covers **how to test your framework**. For testing philosophy and patterns, see [Testing Frameworks](../03-advanced-patterns/01_testing-frameworks.md) in advanced patterns.
 
 ## Prerequisites
 
 Before reading this section, you should understand:
-- [Building Your First Skill](building-your-first-skill.md) - Creating workflow definitions
-- [Designing Agents](designing-agents.md) - Creating specialized personas
+- [Building Your First Skill](01_building-your-first-skill.md) - Creating workflow definitions
+- [Designing Agents](03_designing-agents.md) - Creating specialized personas
 
 ---
 
@@ -1008,10 +1008,10 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 
 ---
 
-**Previous:** [Implementing Hooks](implementing-hooks.md) - Lifecycle event handlers
+**Previous:** [Implementing Hooks](04_implementing-hooks.md) - Lifecycle event handlers
 
 **See Also:**
-- [Testing Frameworks](../03-advanced-patterns/testing-frameworks.md) - Testing philosophy and patterns
-- [Verification Patterns](../03-advanced-patterns/verification-patterns.md) - Evidence-based verification
-- [Building Your First Skill](building-your-first-skill.md) - Creating workflow definitions
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Testing Frameworks](../03-advanced-patterns/01_testing-frameworks.md) - Testing philosophy and patterns
+- [Verification Patterns](../03-advanced-patterns/03_verification-patterns.md) - Evidence-based verification
+- [Building Your First Skill](01_building-your-first-skill.md) - Creating workflow definitions
+- [Glossary](../05-reference/03_glossary.md) - Term definitions

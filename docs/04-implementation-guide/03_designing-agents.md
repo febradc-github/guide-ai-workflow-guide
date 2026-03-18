@@ -5,7 +5,7 @@ This guide explains how to create specialized agents for your AI workflow framew
 ## Prerequisites
 
 Before reading this document, you should understand:
-- [Building Your First Skill](building-your-first-skill.md) - Skill creation fundamentals
+- [Building Your First Skill](01_building-your-first-skill.md) - Skill creation fundamentals
 
 ---
 
@@ -530,14 +530,14 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 
 ## See Also
 
-- [Agents](../02-core-components/agents.md) - Deep dive on agent concepts
-- [Multi-Agent Orchestration](../03-advanced-patterns/multi-agent-orchestration.md) - Advanced agent patterns
-- [Schema Reference](../05-reference/schema-reference.md) - Agent schema specification
-- [Building Your First Skill](building-your-first-skill.md) - Skill creation fundamentals
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Agents](../02-core-components/02_agents.md) - Deep dive on agent concepts
+- [Multi-Agent Orchestration](../03-advanced-patterns/02_multi-agent-orchestration.md) - Advanced agent patterns
+- [Schema Reference](../05-reference/01_schema-reference.md) - Agent schema specification
+- [Building Your First Skill](01_building-your-first-skill.md) - Skill creation fundamentals
+- [Glossary](../05-reference/03_glossary.md) - Term definitions
 
 ---
 
-**Previous:** [Creating Commands](creating-commands.md) - User-triggered entry points
+**Previous:** [Creating Commands](02_creating-commands.md) - User-triggered entry points
 
-**Next:** [Implementing Hooks](implementing-hooks.md) - Lifecycle event handlers
+**Next:** [Implementing Hooks](04_implementing-hooks.md) - Lifecycle event handlers

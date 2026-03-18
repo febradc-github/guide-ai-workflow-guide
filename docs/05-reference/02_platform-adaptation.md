@@ -785,7 +785,7 @@ Choose platforms based on your framework complexity and automation needs. For cr
 
 ## See Also
 
-- [Integration Patterns](../03-advanced-patterns/integration-patterns.md) - CI/CD and external tool integration
-- [Hooks](../02-core-components/hooks.md) - Hook configuration details
-- [Troubleshooting](troubleshooting.md) - Platform-specific issues
-- [Glossary](glossary.md) - Term definitions
+- [Integration Patterns](../03-advanced-patterns/04_integration-patterns.md) - CI/CD and external tool integration
+- [Hooks](../02-core-components/03_hooks.md) - Hook configuration details
+- [Troubleshooting](04_troubleshooting.md) - Platform-specific issues
+- [Glossary](03_glossary.md) - Term definitions

@@ -742,12 +742,12 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 
 ---
 
-**Previous:** [Testing Frameworks](testing-frameworks.md) - Testing philosophy and patterns
+**Previous:** [Testing Frameworks](01_testing-frameworks.md) - Testing philosophy and patterns
 
-**Next:** [Verification Patterns](verification-patterns.md) - Evidence-based verification
+**Next:** [Verification Patterns](03_verification-patterns.md) - Evidence-based verification
 
 **See Also:**
-- [Agents](../02-core-components/agents.md) - Agent basics and roles
-- [Context Engineering](../02-core-components/context-engineering.md) - Context files and state management
-- [Designing Agents](../04-implementation-guide/designing-agents.md) - How to create specialized agents
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Agents](../02-core-components/02_agents.md) - Agent basics and roles
+- [Context Engineering](../02-core-components/04_context-engineering.md) - Context files and state management
+- [Designing Agents](../04-implementation-guide/03_designing-agents.md) - How to create specialized agents
+- [Glossary](../05-reference/03_glossary.md) - Term definitions

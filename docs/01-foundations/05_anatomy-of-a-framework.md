@@ -7,8 +7,8 @@ This document provides a visual and structural overview of framework components.
 ## Prerequisites
 
 Before reading this document, you should understand:
-- [What an AI Workflow Framework is](what-is-ai-workflow-framework.md)
-- [Core Concepts](core-concepts.md) - especially context engineering and phased workflows
+- [What an AI Workflow Framework is](02_what-is-ai-workflow-framework.md)
+- [Core Concepts](04_core-concepts.md) - especially context engineering and phased workflows
 
 ---
 
@@ -161,7 +161,7 @@ Complete
 | **Checklist** | Verification items that must be confirmed before completion |
 | **Process Flow** | Visual decision tree showing execution paths |
 
-For a deep dive into skills, see [Skills and Commands](../02-core-components/skills-and-commands.md).
+For a deep dive into skills, see [Skills and Commands](../02-core-components/01_skills-and-commands.md).
 
 ---
 
@@ -241,7 +241,7 @@ Framework: Plan written to PLAN.md
 ```
 ```
 
-For more on commands, see [Skills and Commands](../02-core-components/skills-and-commands.md).
+For more on commands, see [Skills and Commands](../02-core-components/01_skills-and-commands.md).
 
 ---
 
@@ -323,7 +323,7 @@ Suggestion: [How to fix]
 ```
 ```
 
-For a deep dive into agents, see [Agents](../02-core-components/agents.md).
+For a deep dive into agents, see [Agents](../02-core-components/02_agents.md).
 
 ---
 
@@ -389,7 +389,7 @@ fi
 echo "Session initialized. Context restored."
 ```
 
-For a deep dive into hooks, see [Hooks](../02-core-components/hooks.md).
+For a deep dive into hooks, see [Hooks](../02-core-components/03_hooks.md).
 
 ---
 
@@ -465,7 +465,7 @@ Session End
 3. Run verification suite
 ```
 
-For a deep dive into context engineering, see [Context Engineering](../02-core-components/context-engineering.md).
+For a deep dive into context engineering, see [Context Engineering](../02-core-components/04_context-engineering.md).
 
 ---
 
@@ -602,14 +602,14 @@ Together, these components enable repeatable, high-quality AI-assisted developme
 
 ## See Also
 
-- [Skills and Commands](../02-core-components/skills-and-commands.md) - Deep dive into workflow definitions
-- [Agents](../02-core-components/agents.md) - Deep dive into specialized personas
-- [Hooks](../02-core-components/hooks.md) - Deep dive into lifecycle handlers
-- [Context Engineering](../02-core-components/context-engineering.md) - Deep dive into state preservation
-- [Glossary](../05-reference/glossary.md) - Complete terminology reference
+- [Skills and Commands](../02-core-components/01_skills-and-commands.md) - Deep dive into workflow definitions
+- [Agents](../02-core-components/02_agents.md) - Deep dive into specialized personas
+- [Hooks](../02-core-components/03_hooks.md) - Deep dive into lifecycle handlers
+- [Context Engineering](../02-core-components/04_context-engineering.md) - Deep dive into state preservation
+- [Glossary](../05-reference/03_glossary.md) - Complete terminology reference
 
 ---
 
-**Previous:** [Core Concepts](core-concepts.md)
+**Previous:** [Core Concepts](04_core-concepts.md)
 
-**Next:** [Skills and Commands](../02-core-components/skills-and-commands.md)
+**Next:** [Skills and Commands](../02-core-components/01_skills-and-commands.md)

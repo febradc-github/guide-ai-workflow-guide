@@ -222,9 +222,9 @@ The framework does not replace the AI - it provides structure that makes AI outp
 
 **Prerequisites:** None (this is the starting point)
 
-**Next:** [Why You Need One](why-you-need-one.md) - The benefits and pain points explained
+**Next:** [Why You Need One](03_why-you-need-one.md) - The benefits and pain points explained
 
 **See Also:**
-- [Core Concepts](core-concepts.md) - Deep dive into the building blocks
-- [Anatomy of a Framework](anatomy-of-a-framework.md) - Visual overview of components
-- [Glossary](../05-reference/glossary.md) - Term definitions
+- [Core Concepts](04_core-concepts.md) - Deep dive into the building blocks
+- [Anatomy of a Framework](05_anatomy-of-a-framework.md) - Visual overview of components
+- [Glossary](../05-reference/03_glossary.md) - Term definitions
