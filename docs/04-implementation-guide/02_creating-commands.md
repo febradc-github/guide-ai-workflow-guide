@@ -640,6 +640,613 @@ This command integrates with:
 
 ---
 
+## Command File Structure
+
+Commands have a structured format with YAML frontmatter and execution instructions.
+
+### Complete Command Structure
+
+```yaml
+---
+name: command-name                        # Unique identifier
+description: Brief description            # One-line summary
+argument-hint: "[arg1] [arg2] [--flag]"   # Usage hint shown to users
+agent: agent-name                         # Agent to dispatch (optional)
+allowed-tools:                            # Tools this command can use
+  - Read
+  - Write
+  - Bash
+---
+
+<objective>
+Clear statement of what the command accomplishes.
+</objective>
+
+<execution_context>
+@~/.claude/framework/workflows/command.md
+@~/.claude/framework/references/patterns.md
+</execution_context>
+
+<context>
+$ARGUMENTS
+
+Additional context about arguments and behavior.
+</context>
+
+<process>
+Step-by-step execution instructions.
+</process>
+```
+
+### Real Example from GSD: plan-phase Command
+
+From `get-shit-done/commands/gsd/plan-phase.md`:
+
+```yaml
+---
+name: gsd:plan-phase
+description: Create detailed phase plan (PLAN.md) with verification loop
+argument-hint: "[phase] [--auto] [--research] [--skip-research] [--gaps] [--skip-verify] [--prd <file>]"
+agent: gsd-planner
+allowed-tools:
+  - Read
+  - Write
+  - Bash
+  - Glob
+  - Grep
+  - Task
+  - WebFetch
+  - mcp__context7__*
+---
+<objective>
+Create executable phase prompts (PLAN.md files) for a roadmap phase with integrated research and verification.
+
+**Default flow:** Research (if needed) → Plan → Verify → Done
+
+**Orchestrator role:** Parse arguments, validate phase, research domain (unless skipped), spawn gsd-planner, verify with gsd-plan-checker, iterate until pass or max iterations, present results.
+</objective>
+
+<execution_context>
+@~/.claude/get-shit-done/workflows/plan-phase.md
+@~/.claude/get-shit-done/references/ui-brand.md
+</execution_context>
+
+<context>
+Phase number: $ARGUMENTS (optional — auto-detects next unplanned phase if omitted)
+
+**Flags:**
+- `--research` — Force re-research even if RESEARCH.md exists
+- `--skip-research` — Skip research, go straight to planning
+- `--gaps` — Gap closure mode (reads VERIFICATION.md, skips research)
+- `--skip-verify` — Skip verification loop
+- `--prd <file>` — Use a PRD/acceptance criteria file instead of discuss-phase
+
+Normalize phase input in step 2 before any directory lookups.
+</context>
+
+<process>
+Execute the plan-phase workflow from @~/.claude/get-shit-done/workflows/plan-phase.md end-to-end.
+Preserve all workflow gates (validation, research, planning, verification loop, routing).
+</process>
+```
+
+### Frontmatter Fields in Detail
+
+#### argument-hint
+
+```yaml
+argument-hint: "[phase] [--auto] [--research]"
+```
+
+- Shows users how to invoke the command
+- Uses standard CLI conventions:
+  - `[arg]` for optional arguments
+  - `<arg>` for required arguments
+  - `--flag` for options
+- Displayed in help and usage messages
+
+#### agent (Optional)
+
+```yaml
+agent: gsd-planner
+```
+
+- Specifies which agent handles this command
+- When set, command dispatches to agent
+- Agent receives curated context, not conversation history
+
+#### allowed-tools
+
+```yaml
+allowed-tools:
+  - Read
+  - Write
+  - Bash
+  - Glob
+  - Grep
+```
+
+- Restricts which tools the command can use
+- Security and scope control
+- If omitted, inherits platform defaults
+
+---
+
+## Argument Parsing and Validation
+
+Commands receive user input through arguments. Proper parsing and validation is essential.
+
+### Argument Access
+
+Arguments are typically accessed through `$ARGUMENTS` variable:
+
+```markdown
+<context>
+$ARGUMENTS
+
+Parse the arguments to determine:
+- Phase number (optional, auto-detect if omitted)
+- Flags (--auto, --research, --skip-research, --gaps, --skip-verify)
+- File paths (--prd <file>)
+</context>
+```
+
+### Argument Parsing Pattern
+
+```markdown
+## Argument Parsing
+
+### Step 1: Extract Arguments
+
+```bash
+# Extract phase number (first argument if numeric)
+PHASE=$(echo "$ARGUMENTS" | grep -oE '^[0-9]+' || echo "")
+
+# Extract flags
+AUTO_MODE=$(echo "$ARGUMENTS" | grep -c '\-\-auto' || echo "0")
+RESEARCH=$(echo "$ARGUMENTS" | grep -c '\-\-research' || echo "0")
+SKIP_RESEARCH=$(echo "$ARGUMENTS" | grep -c '\-\-skip-research' || echo "0")
+GAPS_MODE=$(echo "$ARGUMENTS" | grep -c '\-\-gaps' || echo "0")
+SKIP_VERIFY=$(echo "$ARGUMENTS" | grep -c '\-\-skip-verify' || echo "0")
+
+# Extract file path for --prd
+PRD_FILE=$(echo "$ARGUMENTS" | grep -oE '\-\-prd [^ ]+' | cut -d' ' -f2 || echo "")
+```
+
+### Step 2: Validate Combinations
+
+```bash
+# Validate flag combinations
+if [ "$RESEARCH" -eq 1 ] && [ "$SKIP_RESEARCH" -eq 1 ]; then
+    echo "ERROR: Cannot use both --research and --skip-research"
+    exit 1
+fi
+
+# Validate phase exists if specified
+if [ -n "$PHASE" ]; then
+    if [ ! -d ".planning/phases/$PHASE" ]; then
+        echo "ERROR: Phase $PHASE does not exist"
+        exit 1
+    fi
+fi
+```
+
+### Step 3: Apply Defaults
+
+```bash
+# Auto-detect next phase if not specified
+if [ -z "$PHASE" ]; then
+    PHASE=$(find .planning/phases -name "PLAN.md" -exec dirname {} \; | sort -V | tail -1 | xargs basename)
+fi
+```
+```
+
+### Validation Best Practices
+
+```markdown
+## Validation Best Practices
+
+### Do Validate Early
+
+Validate arguments at the start of execution:
+
+<objective>
+Create plan for specified phase.
+</objective>
+
+<process>
+**Step 1: Validate Arguments**
+- Check phase exists
+- Check flag combinations
+- Validate file paths
+- Exit with error message if invalid
+
+**Step 2: Load Context**
+[Continue with execution]
+</process>
+
+### Don't Validate Later
+
+Waiting to validate causes confusion:
+
+<objective>
+Create plan for specified phase.
+</objective>
+
+<process>
+**Step 1: Load Context**
+**Step 2: Read Files**
+**Step 3: Validate Phase Exists** ← Too late! User already waited
+</process>
+
+### Provide Clear Error Messages
+
+```markdown
+Error: Phase '5' does not exist.
+
+Available phases:
+  - Phase 1: Setup (planned)
+  - Phase 2: Authentication (planned)
+  - Phase 3: Dashboard (in progress)
+
+Usage: /gsd:plan-phase [phase]
+       /gsd:plan-phase 2
+       /gsd:plan-phase --research
+```
+
+### Handle Edge Cases
+
+```markdown
+## Edge Case Handling
+
+### No Arguments Provided
+- Auto-detect next phase
+- Use default flags
+- Continue execution
+
+### Invalid Phase Number
+- Check if phase exists
+- List available phases
+- Exit with helpful message
+
+### Conflicting Flags
+- Detect flag conflicts
+- Explain why conflict exists
+- Suggest correct usage
+
+### Missing Prerequisites
+- Check required files exist
+- Provide initialization commands
+- Exit gracefully
+```
+```
+
+---
+
+## @-Reference Patterns for Loading Context
+
+The `@` symbol provides a way to reference and load external context files into the prompt context.
+
+### Basic @-Reference Syntax
+
+```markdown
+<execution_context>
+@~/.claude/framework/workflows/main.md
+@~/.claude/framework/references/patterns.md
+</execution_context>
+```
+
+- `@` signals a file reference
+- `~` expands to user's home directory
+- Relative paths are from project root
+- Multiple references load in order
+
+### Reference Types
+
+```markdown
+## Reference Types
+
+### Absolute Path Reference
+@/absolute/path/to/file.md
+
+### Home Directory Reference
+@~/.claude/config.md
+
+### Project Relative Reference
+@.claude/skills/my-skill/SKILL.md
+
+### Framework Relative Reference (from skill location)
+@./references/helper.md
+@./templates/task.md
+```
+
+### Real Examples from GSD
+
+From `get-shit-done/commands/gsd/plan-phase.md`:
+
+```markdown
+<execution_context>
+@~/.claude/get-shit-done/workflows/plan-phase.md
+@~/.claude/get-shit-done/references/ui-brand.md
+</execution_context>
+```
+
+This loads:
+1. The plan-phase workflow file
+2. The UI brand reference file
+
+Both files are loaded into context, providing complete instructions without repetition.
+
+### From GSD Executor Agent
+
+From `get-shit-done/agents/gsd-executor.md`:
+
+```markdown
+<project_context>
+Before executing, discover project context:
+
+**Project instructions:** Read `./CLAUDE.md` if it exists in the working directory.
+
+**Project skills:** Check `.claude/skills/` or `.agents/skills/` directory if either exists:
+1. List available skills (subdirectories)
+2. Read `SKILL.md` for each skill (lightweight index ~130 lines)
+3. Load specific `rules/*.md` files as needed during implementation
+4. Do NOT load full `AGENTS.md` files (100KB+ context cost)
+5. Follow skill rules relevant to your current task
+</project_context>
+```
+
+### @-Reference Best Practices
+
+```markdown
+## @-Reference Best Practices
+
+### DO: Load Workflow Files
+<execution_context>
+@~/.claude/framework/workflows/feature.md
+</execution_context>
+
+Keeps command files clean, separates workflow from command definition.
+
+### DO: Load Reference Materials
+<execution_context>
+@./references/api-patterns.md
+@./templates/response-format.md
+</execution_context>
+
+Loads supporting materials only when needed.
+
+### DON'T: Over-Reference
+<execution_context>
+@./large-file-1.md
+@./large-file-2.md
+@./large-file-3.md
+</execution_context>
+
+Each reference adds context cost. Reference only what's needed.
+
+### DON'T: Reference Same Content Multiple Times
+<execution_context>
+@./patterns.md
+</execution_context>
+
+<process>
+@./patterns.md  <!-- Duplicate! -->
+</process>
+
+Load once, use throughout.
+
+### DO: Use Relative Paths Appropriately
+<execution_context>
+@./workflows/current.md    <!-- Relative to skill location -->
+@~/.claude/global.md       <!-- Global, user-specific -->
+</execution_context>
+```
+
+---
+
+## Skill Orchestration from Commands
+
+Commands often orchestrate multiple skills or coordinate complex workflows.
+
+### Simple Command → Skill Invocation
+
+```yaml
+---
+name: test
+description: Run project tests
+triggers:
+  - /test
+---
+
+<process>
+Run the verification-before-completion skill to execute tests.
+
+1. Invoke skill: verification-before-completion
+2. Pass test command: npm test
+3. Report results to user
+</process>
+```
+
+### Command Orchestrating Multiple Skills
+
+```yaml
+---
+name: release
+description: Prepare and execute a release
+triggers:
+  - /release
+---
+
+<process>
+## Release Process
+
+1. **Verify Tests Pass**
+   - Invoke: verification-before-completion skill
+   - Gate: All tests must pass
+
+2. **Update Version**
+   - Invoke: update-version skill
+   - Gate: Version must be valid
+
+3. **Generate Changelog**
+   - Invoke: generate-changelog skill
+   - Gate: Changelog must be generated
+
+4. **Create Release**
+   - Invoke: create-release skill
+   - Gate: Release must be created
+
+5. **Announce Release**
+   - Invoke: announce-release skill
+</process>
+```
+
+### Real Example: GSD Workflow Orchestration
+
+From GSD, commands orchestrate agents which orchestrate skills:
+
+```markdown
+## GSD Command Hierarchy
+
+gsd:plan-phase (command)
+    |
+    +-- Validates arguments
+    +-- Loads execution context
+    +-- Dispatches to:
+        |
+        +-- gsd-planner (agent)
+            |
+            +-- Reads project context
+            +-- Invokes research if needed
+            +-- Creates PLAN.md
+            +-- Dispatches gsd-plan-checker for verification
+            +-- Iterates until pass
+
+## Workflow Loading via @-Reference
+
+The command loads workflow via @-reference:
+
+<execution_context>
+@~/.claude/get-shit-done/workflows/plan-phase.md
+</execution_context>
+
+The workflow file contains the complete orchestration logic.
+```
+
+---
+
+## Real Examples from Both Frameworks
+
+### GSD Command: execute-phase
+
+From `get-shit-done/commands/gsd/execute-phase.md`:
+
+```yaml
+---
+name: gsd:execute-phase
+description: Execute all plans for a phase with automatic deviation handling
+argument-hint: "[phase] [--skip-checkpoint] [--auto]"
+agent: gsd-executor
+allowed-tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Grep
+  - Glob
+---
+
+<role>
+You are a GSD executor agent. Execute PLAN.md files atomically.
+</role>
+
+<process>
+## Execution Flow
+
+1. Load project state
+2. Load plan file
+3. Execute tasks in order
+4. Handle deviations per rules
+5. Create SUMMARY.md
+6. Update STATE.md
+</process>
+```
+
+### Superpowers Command: code-review
+
+From `superpowers/skills/requesting-code-review/SKILL.md`:
+
+```yaml
+---
+name: requesting-code-review
+description: Use when completing tasks, implementing major features, or before merging
+---
+
+# Requesting Code Review
+
+## When to Request Review
+
+**Mandatory:**
+- After each task in subagent-driven development
+- After completing major feature
+- Before merge to main
+
+## How to Request
+
+**1. Get git SHAs:**
+```bash
+BASE_SHA=$(git rev-parse HEAD~1)
+HEAD_SHA=$(git rev-parse HEAD)
+```
+
+**2. Dispatch code-reviewer subagent:**
+
+Use Task tool with superpowers:code-reviewer type.
+
+**3. Act on feedback:**
+- Fix Critical issues immediately
+- Fix Important issues before proceeding
+- Note Minor issues for later
+```
+
+### Command Template Summary
+
+```markdown
+## Command Template
+
+---
+name: [command-name]
+description: [one-line description]
+argument-hint: [usage hint]
+agent: [agent-name]  # optional
+allowed-tools:       # optional
+  - [tool-1]
+  - [tool-2]
+---
+
+<objective>
+[What this command accomplishes]
+</objective>
+
+<execution_context>
+@[path/to/workflow.md]
+@[path/to/reference.md]
+</execution_context>
+
+<context>
+$ARGUMENTS
+
+[Argument details and flags]
+</context>
+
+<process>
+[Step-by-step execution]
+</process>
+```
+
+---
+
 ## Key Terms
 
 All terms in this document are defined in the [Glossary](../05-reference/glossary.md):
@@ -649,6 +1256,7 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 - **Trigger** - The pattern that activates a command
 - **Argument** - User-provided input to a command
 - **Validation** - Checking that arguments are valid before processing
+- **@-reference** - File reference pattern for loading context
 
 ---
 
