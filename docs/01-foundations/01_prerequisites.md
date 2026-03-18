@@ -8,15 +8,47 @@
 
 This guide assumes you have basic familiarity with:
 
+### Traditional Programming Knowledge
+
 | Concept | What You Should Know | Example |
 |---------|---------------------|---------|
 | **Basic programming** | Variables, functions, conditionals, loops | Writing a simple function in any language |
 | **Command line/terminal** | Navigating directories, running commands | `cd my-project`, `npm install` |
-| **Git fundamentals** | Clone, commit, push, pull | `git clone <repo>`, `git commit -m "message"` |
+| **Git fundamentals** | Clone, commit, push, pull, branching | `git clone <repo>`, `git commit -m "message"` |
 
 If any of these concepts are new, we recommend completing a brief tutorial before continuing. Many free resources exist for:
 - [Git basics](https://git-scm.com/book/en/v2/Getting-Started-Git-Basics)
 - [Command line basics](https://ubuntu.com/tutorials/command-line-for-beginners)
+
+### AI Assistant Familiarity
+
+Building workflow frameworks requires working effectively with AI assistants. You should understand:
+
+| Concept | What You Should Know | Why It Matters |
+|---------|---------------------|----------------|
+| **Prompting fundamentals** | How to write clear, specific instructions | Skills are essentially structured prompts |
+| **Session management** | How AI conversations work across sessions | Context persistence is core to frameworks |
+| **Iterative refinement** | How to guide AI toward desired outputs | Skills need testing and iteration |
+| **Context limits** | Understanding token limits and context windows | Drives many framework design decisions |
+
+**New to AI assistants?** Start with:
+- Your AI platform's documentation on effective prompting
+- Experimenting with your chosen AI assistant before building frameworks
+- Understanding how your AI handles multi-turn conversations
+
+### File Format Knowledge
+
+Framework components use specific file formats. Familiarity with these helps:
+
+| Format | Where It's Used | What to Know |
+|--------|-----------------|--------------|
+| **Markdown** | Skills, agents, context files, documentation | Basic syntax, headers, lists, code blocks |
+| **YAML** | Frontmatter metadata in skills/agents | Key-value pairs, lists, nested structures |
+| **JSON** | Hook configurations, settings files | Objects, arrays, key-value pairs |
+| **Shell scripts** | Hook implementations (optional) | Basic scripting, exit codes, stdin/stdout |
+| **JavaScript** | Advanced hooks (optional) | Node.js basics for complex hook logic |
+
+You don't need to be an expert in all formats. The basics are sufficient, and we explain conventions throughout this guide.
 
 ---
 
@@ -41,15 +73,83 @@ You need at least one of:
 
 ### AI Coding Assistant
 
-You need access to at least one AI coding assistant platform:
+You need access to at least one AI coding assistant platform. Each platform has different capabilities for framework implementation:
 
-| Platform | Account Required | Setup Guide |
-|----------|------------------|-------------|
-| **Claude Code** | Anthropic account | See [platform-adaptation.md](../05-reference/platform-adaptation.md#claude-code) |
-| **Gemini CLI** | Google account | See [platform-adaptation.md](../05-reference/platform-adaptation.md#gemini-cli) |
-| **Cursor** | Cursor account | See [platform-adaptation.md](../05-reference/platform-adaptation.md#cursor) |
-| **Codex** | OpenAI account | See [platform-adaptation.md](../05-reference/platform-adaptation.md#codex) |
-| **OpenCode** | None required | See [platform-adaptation.md](../05-reference/platform-adaptation.md#opencode) |
+| Platform | Account Required | Framework Support | Key Features |
+|----------|------------------|-------------------|--------------|
+| **Claude Code** | Anthropic account | Full support | Skills, agents, hooks, subagents |
+| **Gemini CLI** | Google account | Full support | Skills, agents, hooks |
+| **Cursor** | Cursor account | Partial support | Custom instructions, rules |
+| **Codex** | OpenAI account | Partial support | AGENTS.md pattern |
+| **OpenCode** | None required | Partial support | Custom instructions |
+
+**Recommended for learning:** Claude Code or Gemini CLI offer the most complete framework support, making them ideal for learning the concepts in this guide.
+
+**Platform-Specific Requirements:**
+
+| Platform | Installation | Configuration |
+|----------|-------------|---------------|
+| **Claude Code** | `npm install -g @anthropic-ai/claude-code` | `~/.claude/settings.json` |
+| **Gemini CLI** | `npm install -g @anthropic-ai/gemini-cli` | `~/.gemini/settings.json` |
+| **Cursor** | Download from cursor.sh | `.cursorrules` file in project |
+| **Codex** | API access or compatible IDE | `.agents/AGENTS.md` file |
+
+See [Platform Adaptation](../05-reference/02_platform-adaptation.md) for detailed setup instructions for each platform.
+
+### Platform-Specific Requirements
+
+Each AI platform has specific requirements for framework integration:
+
+#### Claude Code
+
+**Features used:**
+- Skills: Stored in `~/.claude/skills/` or `.claude/skills/` in project
+- Hooks: Node.js scripts configured in `settings.json`
+- Commands: Triggered via `/command-name` syntax
+
+**Requirements:**
+- Node.js 18+ (for hooks)
+- Claude Code CLI installed
+- Anthropic API access
+
+**Best for:** Most complete framework support, including subagent dispatch
+
+#### Gemini CLI
+
+**Features used:**
+- Skills: Extension configuration with `activate_skill` tool
+- Hooks: AfterTool event handlers
+- Commands: Custom slash commands
+
+**Requirements:**
+- Gemini CLI installed
+- Google account with Gemini access
+
+**Best for:** Google ecosystem integration
+
+#### Cursor
+
+**Features used:**
+- Rules: `.cursor/rules` directory for skill-like instructions
+- Context files: Loaded via Cursor's context system
+
+**Requirements:**
+- Cursor IDE installed
+- Understanding of Cursor's rule system
+
+**Best for:** IDE-integrated workflows
+
+#### Codex
+
+**Features used:**
+- AGENTS.md: Project-level instructions
+- Instructions directory: `.agents/instructions/` for skills
+
+**Requirements:**
+- Codex CLI or API access
+- OpenAI account
+
+**Best for:** OpenAI model integration
 
 ### Development Environment
 
