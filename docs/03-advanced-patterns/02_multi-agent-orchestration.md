@@ -742,6 +742,491 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 
 ---
 
+---
+
+## Fresh Context Allocation Patterns
+
+Fresh context allocation is a critical pattern from both GSD and Superpowers frameworks. It ensures subagents work with clean, focused context rather than inheriting the main agent's accumulated conversation history.
+
+### Why Fresh Context Matters
+
+```markdown
+Main Agent Context (crowded, 150k tokens):
+├── Original requirements (5k)
+├── Conversation history (80k)
+├── Previous debugging attempts (30k)
+├── Off-topic discussions (10k)
+├── Context rot and noise (25k)
+└── Current task focus (minimal)
+
+Subagent Context (fresh, 5k tokens):
+├── Task description (1k)
+├── Relevant code files (3k)
+├── Success criteria (0.5k)
+└── Constraints (0.5k)
+
+Result:
+- Subagent has full reasoning capacity
+- No inherited misconceptions
+- Better focus on task
+- Higher quality output
+```
+
+### Context Payload Construction
+
+When dispatching a subagent, construct a minimal but complete payload:
+
+```markdown
+## Context Payload Template
+
+### Task Description
+Clear, specific description of what to accomplish.
+
+### Files to Read
+List of specific files the subagent should read:
+- @path/to/implementation/file.ts
+- @path/to/test/file.test.ts
+- @path/to/context/file.md
+
+### Success Criteria
+Verifiable conditions for completion:
+- All tests pass
+- Code compiles without errors
+- Feature works as specified
+
+### Constraints
+What the subagent should NOT do:
+- Do not modify database schema
+- Do not add new dependencies
+- Do not change public API
+
+### Locked Decisions
+Pre-made decisions that should not be re-litigated:
+- Using PostgreSQL (locked: 2024-03-15)
+- JWT authentication (locked: 2024-03-16)
+```
+
+### From Superpowers: Subagent-Driven Development
+
+The Superpowers framework's subagent-driven development pattern:
+
+```markdown
+## Subagent Context Isolation
+
+Core principle: Fresh subagent per task + two-stage review = high quality
+
+**Implementation Pattern:**
+
+1. Controller reads plan once
+   - Extract all tasks with full text
+   - Note context and dependencies
+   - Create TodoWrite for tracking
+
+2. For each task, dispatch implementer subagent:
+   - Provide complete task text
+   - Provide curated context files
+   - Subagent NEVER reads plan file directly
+   - Subagent NEVER inherits session history
+
+3. After implementation, dispatch reviewers:
+   - Spec reviewer: Fresh context, checks spec compliance
+   - Code quality reviewer: Fresh context, checks code quality
+   - Both get only the diff and relevant context
+
+4. Quality gates:
+   - Spec compliance MUST pass before code quality review
+   - Issues found → implementer fixes → re-review
+   - Never skip review loops
+
+**Context Efficiency Gains:**
+- No file reading overhead (controller provides text)
+- Controller curates exactly what's needed
+- Subagent gets complete information upfront
+- Questions surfaced before work begins
+```
+
+### From GSD: Agent Dispatch Pattern
+
+GSD's agent dispatching uses structured context payloads:
+
+```markdown
+## GSD Agent Dispatch
+
+### Orchestrator Pattern
+
+When orchestrator spawns gsd-planner:
+1. Validate phase exists
+2. Research domain if needed
+3. Construct context payload:
+   - PHASE_NUMBER: Current phase
+   - PHASE_DIR: Directory path
+   - PLANS: Available plans
+   - CONTEXT.md: Locked decisions
+   - REQUIREMENTS.md: Relevant requirements
+
+4. Dispatch agent with payload:
+   ```bash
+   INIT=$(node gsd-tools.cjs init plan-phase "${PHASE}")
+   # INIT contains curated context for agent
+   ```
+
+5. Agent receives minimal context:
+   - Only files it needs
+   - Only decisions relevant to its task
+   - No session history pollution
+
+### Executor Context Pattern
+
+When executor agent is spawned:
+1. Load execution context:
+   ```bash
+   INIT=$(node gsd-tools.cjs init execute-phase "${PHASE}")
+   ```
+
+2. Extract from init JSON:
+   - executor_model: Model to use
+   - phase_dir: Working directory
+   - plans: Available plan files
+   - incomplete_plans: What remains
+
+3. Agent reads:
+   - PLAN.md: Task definitions
+   - STATE.md: Current position
+   - CONTEXT.md: Locked decisions
+
+4. Agent does NOT receive:
+   - Previous conversation history
+   - Other phase context
+   - Debugging history from other phases
+```
+
+---
+
+## Coordination Agent Patterns
+
+Coordination agents manage other agents, ensuring proper sequencing, result aggregation, and conflict resolution.
+
+### Coordination Agent Role
+
+```markdown
+## Coordination Agent Profile
+
+Role: Orchestrator
+Focus: Managing other agents, not doing work directly
+
+Capabilities:
+- Dispatch subagents
+- Track progress across agents
+- Aggregate results
+- Resolve conflicts
+
+Constraints:
+- Cannot implement directly
+- Must delegate to specialists
+- Must maintain global view
+
+Responsibilities:
+- Wave planning
+- Agent dispatch timing
+- Result collection
+- Progress reporting
+```
+
+### Orchestrator Pattern from GSD
+
+GSD uses orchestrator commands that spawn specialized agents:
+
+```markdown
+## GSD Orchestrator Pattern
+
+### Orchestrator Command Structure
+
+gsd:plan-phase orchestrator:
+1. Parse arguments (phase number, flags)
+2. Validate phase exists in ROADMAP
+3. Research domain (or use existing RESEARCH.md)
+4. Spawn gsd-planner agent
+5. Verify plan with gsd-plan-checker agent
+6. Iterate until pass or max iterations
+7. Present results
+
+### Agent Context Isolation
+
+The orchestrator provides context, doesn't share its own:
+
+gsd-planner agent receives:
+- @~/.claude/get-shit-done/workflows/plan-phase.md (workflow)
+- @~/.claude/get-shit-done/references/ui-brand.md (branding)
+- Phase-specific context files
+
+It does NOT receive:
+- Orchestrator's conversation history
+- Other phase context
+- Debugging history
+
+### Result Aggregation
+
+When agent completes:
+1. Agent returns structured result
+2. Orchestrator validates output
+3. Orchestrator updates STATE.md
+4. Orchestrator presents summary to user
+```
+
+### Wave Coordination Pattern
+
+For complex multi-agent workflows:
+
+```markdown
+## Wave Coordination
+
+### Wave 1: Research/Discovery
+Dispatch multiple research agents in parallel:
+- Agent A: Codebase analysis
+- Agent B: Documentation review
+- Agent C: External resource fetch
+
+Collect results, aggregate findings.
+
+### Wave 2: Planning
+Dispatch planning agent with Wave 1 results:
+- Agent receives aggregated context
+- Creates PLAN.md
+- Returns structured task list
+
+### Wave 3: Implementation
+Sequential or parallel execution:
+- Dispatch implementer for Task 1
+- Wait for completion
+- Dispatch implementer for Task 2 (may depend on Task 1)
+
+### Wave 4: Verification
+Dispatch verification agent:
+- Receives implementation results
+- Runs tests
+- Checks quality gates
+- Returns pass/fail with evidence
+
+### Wave 5: Completion
+Update context files:
+- STATE.md with final status
+- ROADMAP.md with progress
+- Create SUMMARY.md
+```
+
+---
+
+## Handoff Protocols with Structured Summaries
+
+Handoff protocols ensure smooth transitions between agents with minimal context loss.
+
+### Structured Handoff Summary
+
+When one agent completes work and hands off to another:
+
+```markdown
+## Handoff Summary Template
+
+### Task Completed
+- What was accomplished
+- Files modified/created
+- Tests written/passed
+- Commits made
+
+### Findings
+- What was discovered
+- Unexpected challenges
+- Important patterns identified
+- Gotchas for future work
+
+### What Remains
+- Incomplete items
+- Deferred items
+- Blockers encountered
+- Recommended next steps
+
+### Context for Next Agent
+- Locked decisions (do not re-litigate)
+- Current blockers (need resolution)
+- Dependencies (what other work affects this)
+- Files to focus on (curated list)
+```
+
+### From GSD: Checkpoint Return Format
+
+GSD uses structured checkpoint messages for handoffs:
+
+```markdown
+## Checkpoint Return Format (from GSD)
+
+When hitting a checkpoint or blocker:
+
+## CHECKPOINT REACHED
+
+**Type:** [human-verify | decision | human-action]
+**Plan:** {phase}-{plan}
+**Progress:** {completed}/{total} tasks complete
+
+### Completed Tasks
+
+| Task | Name | Commit | Files |
+| ---- | ---- | ------ | ----- |
+| 1 | [task name] | [hash] | [key files created/modified] |
+
+### Current Task
+
+**Task {N}:** [task name]
+**Status:** [blocked | awaiting verification | awaiting decision]
+**Blocked by:** [specific blocker]
+
+### Checkpoint Details
+
+[Type-specific content]
+
+### Awaiting
+
+[What user needs to do/provide]
+
+Completed Tasks table gives continuation agent context.
+Commit hashes verify work was committed.
+Current Task provides precise continuation point.
+```
+
+### From Superpowers: Task Completion Format
+
+```markdown
+## Task Completion Format (from Superpowers)
+
+When implementer subagent completes:
+
+## PLAN COMPLETE
+
+**Plan:** {phase}-{plan}
+**Tasks:** {completed}/{total}
+**SUMMARY:** {path to SUMMARY.md}
+
+**Commits:**
+- {hash}: {message}
+- {hash}: {message}
+
+**Duration:** {time}
+
+Include ALL commits (previous + new if continuation agent).
+```
+
+### Continuation Agent Pattern
+
+When spawning an agent to continue work:
+
+```markdown
+## Continuation Handling
+
+If spawned as continuation agent (<completed_tasks> in prompt):
+
+1. Verify previous commits exist: `git log --oneline -5`
+2. DO NOT redo completed tasks
+3. Start from resume point in prompt
+4. Handle based on checkpoint type:
+   - After human-action: verify it worked
+   - After human-verify: continue
+   - After decision: implement selected option
+5. If another checkpoint hit:
+   Return with ALL completed tasks (previous + new)
+```
+
+### Handoff Protocol Example
+
+```markdown
+## Full Handoff Example
+
+Session 1: Research Agent completes
+
+Handoff Summary:
+### Task Completed
+- Researched authentication requirements
+- Identified 3 auth libraries to evaluate
+- Documented API patterns in CONTEXT.md
+
+### Findings
+- Existing session handling in middleware.ts
+- Database has users table with email/password
+- No OAuth infrastructure yet
+
+### What Remains
+- Evaluate auth libraries
+- Design token refresh strategy
+- Document decision in STATE.md
+
+### Context for Next Agent
+- Locked: PostgreSQL for sessions (see DECISION-001)
+- Focus: src/auth/, tests/auth/
+- Read: CONTEXT.md for research findings
+
+Session 2: Planning Agent receives handoff
+
+1. Reads CONTEXT.md for research findings
+2. Reads STATE.md for locked decisions
+3. Proceeds with planning
+4. Never re-litigates PostgreSQL decision
+```
+
+---
+
+## Result Aggregation Patterns
+
+When multiple subagents return results, aggregation becomes critical:
+
+```markdown
+## Result Aggregation Process
+
+1. Collect all results
+   - Wait for all parallel tasks to complete
+   - Each returns structured output
+
+2. Identify conflicts
+   - Different agents may find different issues
+   - Same file may have conflicting changes
+   - Dependencies may have been violated
+
+3. Resolve conflicts by priority:
+   Priority conflict:
+   - Higher priority agent wins
+   - Or merge both changes if possible
+
+   Style conflict:
+   - Defer to style guide
+   - Or let human decide
+
+   Opinion conflict:
+   - Document both positions
+   - Request human decision
+   - Do not auto-resolve
+
+4. Create unified result
+   - Merge non-conflicting changes
+   - Apply conflict resolutions
+   - Update STATE.md and ROADMAP.md
+
+5. Report to coordination agent
+   - Structured summary
+   - All conflicts documented
+   - All resolutions explained
+```
+
+---
+
+## Key Terms
+
+All terms in this document are defined in the [Glossary](../05-reference/glossary.md):
+
+- **Wave Execution** - Executing tasks in parallel waves based on dependencies
+- **Subagent** - An agent dispatched by another agent
+- **Context Isolation** - Fresh context windows for subagents
+- **Dependency Graph** - Visual representation of task dependencies
+- **Handoff Protocol** - Structured transfer of work between agents
+
+---
+
 **Previous:** [Testing Frameworks](01_testing-frameworks.md) - Testing philosophy and patterns
 
 **Next:** [Verification Patterns](03_verification-patterns.md) - Evidence-based verification
