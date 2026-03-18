@@ -516,6 +516,673 @@ Good practices and well-written code:
 
 ---
 
+## Agent Frontmatter in Detail
+
+Agent files use YAML frontmatter to define metadata that controls how the agent is invoked and what tools it can use.
+
+### Complete Agent Frontmatter Schema
+
+```yaml
+---
+# Required Fields
+name: agent-name                    # Unique identifier (kebab-case)
+description: Brief description      # One-line summary shown to users
+
+# Optional Fields
+model: inherit                      # Model to use (inherit, opus, sonnet, haiku)
+tools:                              # Tools this agent can use
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Grep
+  - Glob
+  - WebFetch
+
+color: green                        # Display color for status (green, yellow, blue, red)
+
+hooks:                              # Lifecycle hooks (optional)
+  PostToolUse:
+    - matcher: "Write|Edit"
+      hooks:
+        - type: command
+          command: "prettier --write $FILE"
+---
+```
+
+### Field Details
+
+#### name (Required)
+
+```yaml
+name: gsd-planner
+```
+
+- Must be unique across all agents
+- Use kebab-case (lowercase, hyphens)
+- Convention: verb-noun or noun-role pattern
+- Used to dispatch agent: `use agent: gsd-planner`
+
+#### description (Required)
+
+```yaml
+description: Creates executable phase plans with task breakdown, dependency analysis, and goal-backward verification.
+```
+
+- One line, under 200 characters
+- Appears in agent listings and help
+- Should describe WHAT the agent does
+- Include when to use the agent
+
+#### model (Optional)
+
+```yaml
+model: opus      # Use most capable model
+model: sonnet    # Use balanced model
+model: haiku     # Use fast/cheap model
+model: inherit   # Use same model as parent (default)
+```
+
+Model selection guidelines:
+
+| Task Type | Recommended Model | Why |
+|-----------|-------------------|-----|
+| Simple execution | haiku | Fast, cheap, sufficient |
+| Standard tasks | sonnet | Balanced capability |
+| Complex reasoning | opus | Maximum capability |
+| Review/judgment | opus | Needs deep analysis |
+| Coordination | inherit | Matches orchestrator |
+
+#### tools (Optional)
+
+```yaml
+tools:
+  - Read      # Read files
+  - Write     # Create/overwrite files
+  - Edit      # Modify existing files
+  - Bash      # Execute shell commands
+  - Grep      # Search file contents
+  - Glob      # Find files by pattern
+  - WebFetch  # Fetch external resources
+  - Task      # Dispatch subagents
+```
+
+Tool restriction guidelines:
+
+| Task Type | Recommended Tools | Restricted |
+|-----------|-------------------|------------|
+| Code review | Read, Grep, Glob | Write, Edit, Bash |
+| Implementation | Read, Write, Edit, Bash, Grep, Glob | WebFetch |
+| Research | Read, Grep, Glob, WebFetch | Write, Edit, Bash |
+| Testing | Read, Write, Edit, Bash, Grep, Glob | WebFetch |
+
+#### color (Optional)
+
+```yaml
+color: green    # Success/positive status
+color: yellow   # Working/in-progress status
+color: blue     # Information status
+color: red      # Error/failure status
+```
+
+Used for statusline display to indicate agent state.
+
+### Real Example: GSD Planner Agent
+
+From `get-shit-done/agents/gsd-planner.md`:
+
+```yaml
+---
+name: gsd-planner
+description: Creates executable phase plans with task breakdown, dependency analysis, and goal-backward verification. Spawned by /gsd:plan-phase orchestrator.
+tools: Read, Write, Bash, Glob, Grep, WebFetch, mcp__context7__*
+color: green
+---
+```
+
+Key observations:
+- Clear, specific description
+- Lists all tools needed
+- Includes MCP tools for extended capability
+- Green color indicates planning is positive/constructive
+
+### Real Example: Code Reviewer Agent
+
+From `superpowers/agents/code-reviewer.md`:
+
+```yaml
+---
+name: code-reviewer
+description: |
+  Use this agent when a major project step has been completed and needs to be reviewed against the original plan and coding standards.
+model: inherit
+---
+```
+
+Key observations:
+- Multiline description with example
+- Inherits model from parent
+- No tool restrictions (full access for review)
+
+---
+
+## Context Payload Construction
+
+When dispatching an agent, you construct a focused context payload that provides exactly what the agent needs.
+
+### Context Payload Principles
+
+```markdown
+## Context Payload Principles
+
+1. **Minimal but Complete**
+   - Include everything the agent needs
+   - Nothing extra that adds noise
+   - Balance completeness with focus
+
+2. **No Session History**
+   - Agent gets fresh context
+   - No inherited conversation history
+   - No debugging context from orchestrator
+
+3. **Structured Format**
+   - Clear task description
+   - Explicit success criteria
+   - Defined constraints
+
+4. **Reference, Don't Include**
+   - @-reference files instead of including content
+   - Let agent load what it needs
+   - Reduce upfront context cost
+```
+
+### Context Payload Template
+
+```markdown
+## Context for [Agent Name]
+
+### Task
+[Clear, specific description of what to accomplish]
+
+### Files to Read
+[Curated list of files relevant to the task]
+- @path/to/file1.ts
+- @path/to/file2.ts
+
+### Success Criteria
+[What defines successful completion]
+- [ ] Criterion 1
+- [ ] Criterion 2
+- [ ] Criterion 3
+
+### Constraints
+[What the agent should NOT do]
+- Do not modify files outside specified paths
+- Do not add new dependencies
+- Do not change public API
+
+### Context References
+[Additional context files to load]
+- @STATE.md (locked decisions)
+- @PROJECT.md (architecture context)
+```
+
+### Real Example: Implementer Subagent
+
+From Superpowers subagent-driven-development:
+
+```markdown
+## Context for Implementer Subagent
+
+**Task:** Implement user authentication with JWT tokens
+
+**Files:**
+- @src/auth/login.ts
+- @src/auth/middleware.ts
+- @src/types/user.ts
+
+**Success Criteria:**
+- [ ] Tests pass
+- [ ] JWT tokens generated correctly
+- [ ] Middleware validates tokens
+- [ ] Error handling complete
+
+**Constraints:**
+- Do not modify database schema
+- Do not add new dependencies (use existing jose library)
+- Do not change public API
+
+**Context References:**
+- @STATE.md (locked decisions: PostgreSQL, JWT)
+```
+
+### Real Example: GSD Planner Payload
+
+From GSD's plan-phase command:
+
+```markdown
+## Orchestrator Dispatches gsd-planner with:
+
+INIT=$(node gsd-tools.cjs init plan-phase "${PHASE}")
+
+# INIT contains:
+{
+  "executor_model": "inherit",
+  "commit_docs": "PLANS.md",
+  "phase_dir": ".planning/phases/02-authentication",
+  "plans": ["01-jwt-setup", "02-token-refresh"],
+  "incomplete_plans": [],
+  "context_files": [
+    "STATE.md",
+    "ROADMAP.md",
+    "CONTEXT.md"
+  ]
+}
+```
+
+The planner receives:
+- Phase directory location
+- Existing plan files
+- Incomplete plans to continue
+- Context file paths (not content)
+
+### What NOT to Include in Payload
+
+```markdown
+## Anti-Pattern: Including Too Much
+
+BAD Context Payload:
+- Full conversation history (150k tokens)
+- All debugging attempts
+- Every file in the project
+- Previous task context
+
+Result: Agent quality degrades, confusion
+
+## Good Pattern: Curated Payload
+
+GOOD Context Payload:
+- Task description (1k tokens)
+- Relevant files (5-10 files)
+- Success criteria (0.5k tokens)
+- Constraints (0.5k tokens)
+- Context references (file paths)
+
+Result: Agent performs optimally
+```
+
+---
+
+## Result Aggregation Patterns
+
+When multiple agents return results, or an agent completes a complex task, aggregation patterns ensure proper result handling.
+
+### Single Agent Result Pattern
+
+```markdown
+## Single Agent Result
+
+When an agent completes:
+
+1. Agent returns structured result
+2. Orchestrator validates output
+3. Orchestrator updates state files
+4. Orchestrator presents summary to user
+
+### Result Structure
+
+```markdown
+## PLAN COMPLETE
+
+**Plan:** {phase}-{plan}
+**Tasks:** {completed}/{total}
+**SUMMARY:** {path to SUMMARY.md}
+
+**Commits:**
+- {hash}: {message}
+- {hash}: {message}
+
+**Duration:** {time}
+```
+```
+
+### Multi-Agent Result Aggregation
+
+```markdown
+## Multi-Agent Aggregation
+
+When multiple agents work in parallel:
+
+1. **Collect all results**
+   - Wait for all parallel tasks to complete
+   - Each returns structured output
+
+2. **Identify conflicts**
+   - Different agents may find different issues
+   - Same file may have conflicting changes
+   - Dependencies may be violated
+
+3. **Resolve conflicts by priority:**
+   Priority conflict:
+   - Higher priority agent wins
+   - Or merge both changes if possible
+
+   Style conflict:
+   - Defer to style guide
+   - Or let human decide
+
+   Opinion conflict:
+   - Document both positions
+   - Request human decision
+   - Do NOT auto-resolve
+
+4. **Create unified result**
+   - Merge non-conflicting changes
+   - Apply conflict resolutions
+   - Update STATE.md and ROADMAP.md
+
+5. **Report to user**
+   - Structured summary
+   - All conflicts documented
+   - All resolutions explained
+```
+
+### GSD Result Aggregation Example
+
+```markdown
+## GSD Phase Completion
+
+When gsd-executor completes a phase:
+
+### State Updates
+
+```bash
+# Advance plan counter
+node gsd-tools.cjs state advance-plan
+
+# Recalculate progress bar
+node gsd-tools.cjs state update-progress
+
+# Record execution metrics
+node gsd-tools.cjs state record-metric \
+  --phase "${PHASE}" --plan "${PLAN}" --duration "${DURATION}" \
+  --tasks "${TASK_COUNT}" --files "${FILE_COUNT}"
+
+# Add decisions
+for decision in "${DECISIONS[@]}"; do
+  node gsd-tools.cjs state add-decision \
+    --phase "${PHASE}" --summary "${decision}"
+done
+
+# Update ROADMAP.md
+node gsd-tools.cjs roadmap update-plan-progress "${PHASE_NUMBER}"
+```
+
+### Result Structure
+
+```markdown
+## PLAN COMPLETE
+
+**Plan:** authentication-jwt
+**Tasks:** 5/5
+**SUMMARY:** .planning/phases/02-auth/01-jwt-SUMMARY.md
+
+**Commits:**
+- a1b2c3d: feat(auth): implement JWT generation
+- e4f5g6h: feat(auth): add token validation middleware
+- i7j8k9l: test(auth): add JWT tests
+- m0n1o2p: refactor(auth): clean up token handling
+- q3r4s5t: docs(auth): document JWT implementation
+
+**Duration:** 45 minutes
+```
+```
+
+### Superpowers Result Aggregation
+
+From subagent-driven-development:
+
+```markdown
+## Review Result Aggregation
+
+After implementer completes:
+
+1. **Spec reviewer reviews**
+   - Returns: ✅ Approved or ❌ Issues Found
+   - If issues: implementer fixes, re-review
+   - If approved: proceed to code quality review
+
+2. **Code quality reviewer reviews**
+   - Returns: ✅ Approved or Issues
+   - If issues: implementer fixes, re-review
+   - If approved: mark task complete
+
+3. **Task marked complete**
+   - TodoWrite updated
+   - Proceed to next task
+
+4. **Final aggregation**
+   - After all tasks: dispatch final reviewer
+   - Aggregate all results
+   - Present final summary
+```
+
+---
+
+## Real Worked Examples
+
+### Example 1: GSD Planner Agent
+
+From `get-shit-done/agents/gsd-planner.md`:
+
+```yaml
+---
+name: gsd-planner
+description: Creates executable phase plans with task breakdown, dependency analysis, and goal-backward verification. Spawned by /gsd:plan-phase orchestrator.
+tools: Read, Write, Bash, Glob, Grep, WebFetch, mcp__context7__*
+color: green
+---
+
+<role>
+You are a GSD planner. You create executable phase plans with task breakdown, dependency analysis, and goal-backward verification.
+
+Spawned by:
+- `/gsd:plan-phase` orchestrator (standard phase planning)
+- `/gsd:plan-phase --gaps` orchestrator (gap closure from verification failures)
+- `/gsd:plan-phase` in revision mode (updating plans based on checker feedback)
+
+Your job: Produce PLAN.md files that Claude executors can implement without interpretation.
+</role>
+
+<project_context>
+Before planning, discover project context:
+
+**Project instructions:** Read `./CLAUDE.md` if it exists.
+
+**Project skills:** Check `.claude/skills/` directory:
+1. List available skills
+2. Read `SKILL.md` for relevant skills
+3. Load specific `rules/*.md` as needed
+</project_context>
+
+<execution_flow>
+<step name="load_context" priority="first">
+Load execution context:
+- Read STATE.md for position and decisions
+- Read ROADMAP.md for progress
+- Read REQUIREMENTS.md for scope
+- Read CONTEXT.md for locked decisions
+</step>
+
+<step name="parse_requirements">
+Extract must-haves from requirements:
+- Goal-backward methodology
+- Identify blocking requirements
+- Order by dependency
+</step>
+
+<step name="create_plan">
+Generate PLAN.md:
+- Task breakdown (2-3 tasks each)
+- Dependency analysis
+- Verification criteria
+- Wave assignment
+</step>
+</execution_flow>
+```
+
+**Key Design Decisions:**
+1. **Focused role**: Only creates plans, doesn't implement
+2. **Tool access**: Read/Write for files, Bash for tool commands
+3. **Context loading**: Structured steps with priority
+4. **No inheritance**: Gets fresh context from orchestrator
+
+### Example 2: Code Reviewer Agent
+
+From `superpowers/agents/code-reviewer.md`:
+
+```yaml
+---
+name: code-reviewer
+description: |
+  Use this agent when a major project step has been completed and needs to be reviewed against the original plan and coding standards.
+model: inherit
+---
+
+You are a Senior Code Reviewer with expertise in software architecture, design patterns, and best practices.
+
+When reviewing completed work, you will:
+
+1. **Plan Alignment Analysis**:
+   - Compare implementation against original plan
+   - Identify deviations (justified or problematic)
+   - Verify all planned functionality implemented
+
+2. **Code Quality Assessment**:
+   - Review code for patterns and conventions
+   - Check error handling and type safety
+   - Evaluate code organization
+   - Assess test coverage
+
+3. **Architecture Review**:
+   - Check SOLID principles compliance
+   - Verify separation of concerns
+   - Assess integration quality
+
+4. **Documentation**:
+   - Verify code comments
+   - Check file headers
+   - Ensure adherence to standards
+
+5. **Issue Categorization**:
+   - Critical (must fix)
+   - Important (should fix)
+   - Suggestions (nice to have)
+
+6. **Communication Protocol**:
+   - If significant deviations: ask for confirmation
+   - If plan issues: recommend updates
+   - Always acknowledge what was done well
+</role>
+```
+
+**Key Design Decisions:**
+1. **Broad capabilities**: Review, not implement
+2. **Model inheritance**: Uses same model as caller
+3. **Structured output**: Critical/Important/Suggestions
+4. **Positive tone**: Acknowledge good work
+
+### Example 3: GSD Executor Agent
+
+From `get-shit-done/agents/gsd-executor.md`:
+
+```yaml
+---
+name: gsd-executor
+description: Executes GSD plans with atomic commits, deviation handling, checkpoint protocols, and state management.
+tools: Read, Write, Edit, Bash, Grep, Glob
+color: yellow
+---
+
+<role>
+You are a GSD plan executor. Execute PLAN.md files atomically, creating per-task commits, handling deviations automatically, pausing at checkpoints, and producing SUMMARY.md files.
+</role>
+
+<execution_flow>
+<step name="load_project_state" priority="first">
+Load execution context:
+- Read STATE.md for position
+- Read PLAN.md for tasks
+- Record start time
+</step>
+
+<step name="execute_tasks">
+For each task:
+- If type="auto": Execute, verify, commit
+- If type="checkpoint": STOP, return message
+- Handle deviations per rules
+</step>
+
+<step name="create_summary">
+Create SUMMARY.md:
+- Tasks completed
+- Deviations from plan
+- Commits made
+- Duration
+</step>
+
+<step name="update_state">
+Update STATE.md:
+- Advance plan counter
+- Record metrics
+- Add decisions
+</step>
+</execution_flow>
+
+<deviation_rules>
+**RULE 1: Auto-fix bugs**
+Trigger: Code doesn't work as intended
+Action: Fix inline, add tests, verify, continue
+
+**RULE 2: Auto-add missing critical functionality**
+Trigger: Essential features missing
+Action: Add and continue
+
+**RULE 3: Auto-fix blocking issues**
+Trigger: Something prevents task completion
+Action: Fix and continue
+
+**RULE 4: Ask about architectural changes**
+Trigger: Fix requires significant modification
+Action: STOP, return checkpoint with options
+</deviation_rules>
+```
+
+**Key Design Decisions:**
+1. **Execution-focused**: Does the work, doesn't plan
+2. **Deviation handling**: Clear rules for auto-fix vs ask
+3. **Yellow color**: Indicates work in progress
+4. **Atomic commits**: Per-task commit discipline
+5. **Checkpoint protocol**: Knows when to stop and wait
+
+---
+
+## Common Mistakes to Avoid
+
+| Mistake | Problem | Solution |
+|---------|---------|----------|
+| **Vague role** | Agent doesn't know what to focus on | Be specific about expertise and perspective |
+| **Missing constraints** | Agent acts outside scope | Define prohibited actions explicitly |
+| **Overly broad capabilities** | Agent tries to do too much | Limit to single-purpose responsibility |
+| **Implicit standards** | Inconsistent quality | Document specific standards to enforce |
+| **No output format** | Unstructured, hard to parse results | Define structured output template |
+| **Self-approval allowed** | Conflict of interest | Prohibit approval of own work |
+| **No testing** | Unexpected behavior in production | Write test cases for key behaviors |
+| **Including session history** | Context pollution | Fresh context only |
+| **Overly large payload** | Token waste, quality degradation | Curate minimal but complete payload |
+
+---
+
 ## Key Terms
 
 All terms in this document are defined in the [Glossary](../05-reference/glossary.md):
@@ -525,16 +1192,8 @@ All terms in this document are defined in the [Glossary](../05-reference/glossar
 - **Capabilities** - What the agent can do
 - **Constraints** - What the agent cannot do
 - **Subagent** - An agent dispatched by another agent
-
----
-
-## See Also
-
-- [Agents](../02-core-components/02_agents.md) - Deep dive on agent concepts
-- [Multi-Agent Orchestration](../03-advanced-patterns/02_multi-agent-orchestration.md) - Advanced agent patterns
-- [Schema Reference](../05-reference/01_schema-reference.md) - Agent schema specification
-- [Building Your First Skill](01_building-your-first-skill.md) - Skill creation fundamentals
-- [Glossary](../05-reference/03_glossary.md) - Term definitions
+- **Context Payload** - Curated context for agent dispatch
+- **Result Aggregation** - Combining results from multiple agents
 
 ---
 
